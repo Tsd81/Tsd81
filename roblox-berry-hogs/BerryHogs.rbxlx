@@ -1,0 +1,1691 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient">
+        <R>0.5</R>
+        <G>0.5</G>
+        <B>0.55</B>
+      </Color3>
+      <float name="Brightness">2.5</float>
+      <float name="ClockTime">14</float>
+      <Color3 name="OutdoorAmbient">
+        <R>0.55</R>
+        <G>0.55</G>
+        <B>0.6</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Assets</string>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="3">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[-- All balance numbers, prices and product IDs live here.
+local Config = {}
+
+Config.GameName = "Berry Hogs"
+Config.StartCoins = 25
+Config.MaxUnits = 8
+Config.MaxLevel = 5
+Config.MergeCount = 3
+Config.LevelPower = 4 -- value multiplier for each merge level
+Config.DropInterval = 4 -- seconds between berries for each hog
+Config.MaxBerries = 40 -- uncollected berries allowed on one plot
+Config.PickupRadius = 7
+Config.SellRadius = 9
+
+Config.EggCosts = { 10, 15 } -- the first two eggs are affordable at once
+Config.EggGrowth = 1.25
+Config.RebirthCost = 1500
+Config.RebirthGrowth = 2.5
+
+-- Weights must sum to 1000 (0.1% each), so displayed odds are exact.
+Config.Rarities = {
+	{ name = "Common", weight = 600, value = 1, color = Color3.fromRGB(176, 118, 72) },
+	{ name = "Uncommon", weight = 250, value = 3, color = Color3.fromRGB(92, 190, 92) },
+	{ name = "Rare", weight = 100, value = 8, color = Color3.fromRGB(70, 140, 255) },
+	{ name = "Epic", weight = 40, value = 25, color = Color3.fromRGB(170, 85, 255) },
+	{ name = "Legendary", weight = 9, value = 80, color = Color3.fromRGB(255, 180, 30) },
+	{ name = "Secret", weight = 1, value = 500, color = Color3.fromRGB(255, 60, 120) },
+}
+
+-- Paste the IDs from Creator Hub > Monetization. While an ID is 0 the item shows "Soon".
+-- affectsEggs: hidden for players in regions that restrict paid random items.
+Config.Passes = {
+	{ key = "DoubleCash", id = 0, price = 199, name = "2x Cash", info = "Sold berries are worth double, forever", affectsEggs = true },
+	{ key = "AutoCollect", id = 0, price = 149, name = "Auto-Collect", info = "Berries fly into your basket by themselves" },
+}
+Config.Products = {
+	{ key = "Coins500", id = 0, price = 25, name = "Handful of Coins", info = "500 coins", coins = 500, affectsEggs = true },
+	{ key = "Coins2500", id = 0, price = 79, name = "Bag of Coins", info = "2,500 coins", coins = 2500, affectsEggs = true },
+	{ key = "Coins10000", id = 0, price = 199, name = "Vault of Coins", info = "10,000 coins", coins = 10000, affectsEggs = true },
+	{ key = "Luck", id = 0, price = 49, name = "Luck Boost (15 min)", info = "Eggs roll twice, best one wins. Rare or better: 15% becomes 27.75%", luck = 900, affectsEggs = true },
+	{ key = "SkipRebirth", id = 0, price = 99, name = "Skip Rebirth", info = "Rebirth now: +1x earnings. Coins and hogs reset", rebirth = true, affectsEggs = true },
+	{ key = "SkinCyber", id = 0, price = 49, name = "Cyber Skin", info = "Look only", skin = "Cyber" },
+	{ key = "SkinGalaxy", id = 0, price = 49, name = "Galaxy Skin", info = "Look only", skin = "Galaxy" },
+	{ key = "SkinLava", id = 0, price = 49, name = "Lava Skin", info = "Look only", skin = "Lava" },
+	{ key = "SkinDiamond", id = 0, price = 49, name = "Diamond Skin", info = "Look only", skin = "Diamond" },
+	{ key = "SkinShadow", id = 0, price = 49, name = "Shadow Skin", info = "Look only", skin = "Shadow" },
+}
+Config.Skins = {
+	Cyber = { color = Color3.fromRGB(0, 235, 255), material = Enum.Material.Neon },
+	Galaxy = { color = Color3.fromRGB(105, 60, 200), material = Enum.Material.Glass },
+	Lava = { color = Color3.fromRGB(255, 90, 20), material = Enum.Material.Neon },
+	Diamond = { color = Color3.fromRGB(190, 240, 255), material = Enum.Material.Glass },
+	Shadow = { color = Color3.fromRGB(35, 30, 45), material = Enum.Material.Slate },
+}
+Config.DailySkinCount = 3
+
+-- One code per TikTok video, same reward: redemptions show which video brought players.
+-- Each player can use one code in total.
+Config.Codes = { BERRY = true, GOLDEN = true, SECRET = true }
+Config.CodeCoins = 500
+Config.CodeRarity = 3
+
+-- Turn the imported HogMesh if it faces the wrong way (degrees).
+Config.MeshTurn = 180
+
+-- Built-in Studio sounds. Replace with your own rbxassetid://... after uploading audio.
+Config.Sounds = {
+	Collect = { id = "rbxasset://sounds/snap.mp3", volume = 0.25 },
+	Sell = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.35 },
+	Hatch = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5 },
+	Music = { id = "", volume = 0.15 },
+}
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">Logic</string>
+          <string name="Source"><![CDATA[-- Pure game rules: no Instances and no yielding, so they can be tested outside Studio.
+local Config = require(script.Parent.Config)
+local Logic = {}
+
+function Logic.starterUnits()
+	return { { rarity = 1, level = 1 } }
+end
+
+function Logic.newProfile()
+	return {
+		version = 1,
+		coins = Config.StartCoins,
+		bag = 0,
+		bagCount = 0,
+		units = Logic.starterUnits(),
+		eggs = 0, -- since the last rebirth, drives the price
+		totalEggs = 0,
+		rebirths = 0,
+		luck = 0,
+		skins = {},
+		skin = "",
+		code = "",
+		receipts = {},
+		sold = false,
+	}
+end
+
+-- Fills fields that are missing from older saves.
+function Logic.repair(data)
+	local fresh = Logic.newProfile()
+	if type(data) ~= "table" then
+		return fresh
+	end
+	for key, value in fresh do
+		if type(data[key]) ~= type(value) then
+			data[key] = value
+		end
+	end
+	if #data.units == 0 then
+		data.units = Logic.starterUnits()
+	end
+	return data
+end
+
+function Logic.unitValue(unit)
+	return Config.Rarities[unit.rarity].value * Config.LevelPower ^ (unit.level - 1)
+end
+
+function Logic.eggCost(profile)
+	local costs = Config.EggCosts
+	local index = profile.eggs + 1
+	if index <= #costs then
+		return costs[index]
+	end
+	return math.floor(costs[#costs] * Config.EggGrowth ^ (index - #costs))
+end
+
+function Logic.rebirthCost(profile)
+	return math.floor(Config.RebirthCost * Config.RebirthGrowth ^ profile.rebirths)
+end
+
+function Logic.multiplier(profile, doubleCash)
+	return (1 + profile.rebirths) * (if doubleCash then 2 else 1)
+end
+
+-- Exact chance of each rarity in percent. With luck the better of two rolls counts.
+function Logic.odds(lucky)
+	local result, below = {}, 0
+	for index, rarity in Config.Rarities do
+		local upTo = below + rarity.weight
+		if lucky then
+			result[index] = (upTo * upTo - below * below) / 10000
+		else
+			result[index] = rarity.weight / 10
+		end
+		below = upTo
+	end
+	return result
+end
+
+local function rollOnce(random)
+	local roll = random(1, 1000)
+	for index, rarity in Config.Rarities do
+		roll -= rarity.weight
+		if roll <= 0 then
+			return index
+		end
+	end
+	return 1
+end
+
+function Logic.rollRarity(random, lucky)
+	local rarity = rollOnce(random)
+	if lucky then
+		rarity = math.max(rarity, rollOnce(random))
+	end
+	return rarity
+end
+
+function Logic.collect(profile, value)
+	profile.bag += value
+	profile.bagCount += 1
+end
+
+function Logic.sell(profile, doubleCash)
+	if profile.bagCount == 0 then
+		return 0
+	end
+	local earned = math.floor(profile.bag * Logic.multiplier(profile, doubleCash))
+	profile.coins += earned
+	profile.bag, profile.bagCount, profile.sold = 0, 0, true
+	return earned
+end
+
+function Logic.hatch(profile, random)
+	if #profile.units >= Config.MaxUnits then
+		return nil, "Your plot is full. Merge or release a hog first!"
+	end
+	local cost = Logic.eggCost(profile)
+	if profile.coins < cost then
+		return nil, "You need " .. (cost - profile.coins) .. " more coins"
+	end
+	profile.coins -= cost
+	profile.eggs += 1
+	profile.totalEggs += 1
+	local unit = { rarity = Logic.rollRarity(random, profile.luck > 0), level = 1 }
+	table.insert(profile.units, unit)
+	return unit
+end
+
+local function findMerge(units)
+	local groups = {}
+	for index, unit in units do
+		if unit.level < Config.MaxLevel then
+			local key = unit.rarity .. ":" .. unit.level
+			local group = groups[key] or {}
+			groups[key] = group
+			table.insert(group, index)
+			if #group == Config.MergeCount then
+				return group
+			end
+		end
+	end
+	return nil
+end
+
+function Logic.canMerge(profile)
+	return findMerge(profile.units) ~= nil
+end
+
+-- Merges every available group, including merges that new hogs make possible.
+function Logic.mergeAll(profile)
+	local merges = 0
+	local group = findMerge(profile.units)
+	while group do
+		local source = profile.units[group[1]]
+		local merged = { rarity = source.rarity, level = source.level + 1 }
+		for i = #group, 1, -1 do
+			table.remove(profile.units, group[i])
+		end
+		table.insert(profile.units, merged)
+		merges += 1
+		group = findMerge(profile.units)
+	end
+	return merges
+end
+
+function Logic.releaseWeakest(profile)
+	if #profile.units <= 1 then
+		return nil, "You need at least one hog"
+	end
+	local weakest = 1
+	for index, unit in profile.units do
+		if Logic.unitValue(unit) < Logic.unitValue(profile.units[weakest]) then
+			weakest = index
+		end
+	end
+	return table.remove(profile.units, weakest)
+end
+
+function Logic.rebirth(profile, free)
+	local cost = Logic.rebirthCost(profile)
+	if not free and profile.coins < cost then
+		return false, "You need " .. (cost - profile.coins) .. " more coins"
+	end
+	profile.rebirths += 1
+	profile.coins = Config.StartCoins
+	profile.bag, profile.bagCount, profile.eggs = 0, 0, 0
+	profile.units = Logic.starterUnits()
+	return true
+end
+
+function Logic.redeem(profile, code)
+	code = string.upper((string.gsub(code, "%s", "")))
+	if not Config.Codes[code] then
+		return nil, "This code does not exist"
+	end
+	if profile.code ~= "" then
+		return nil, "You already used a welcome code"
+	end
+	if #profile.units >= Config.MaxUnits then
+		return nil, "Free a spot on your plot first"
+	end
+	profile.code = code
+	profile.coins += Config.CodeCoins
+	table.insert(profile.units, { rarity = Config.CodeRarity, level = 1 })
+	return code
+end
+
+function Logic.applyProduct(profile, product)
+	if product.coins then
+		profile.coins += product.coins
+	elseif product.luck then
+		profile.luck += product.luck
+	elseif product.rebirth then
+		Logic.rebirth(profile, true)
+	elseif product.skin then
+		profile.skins[product.skin] = true
+		profile.skin = product.skin
+	end
+end
+
+-- The same skins for everyone on a given UTC day.
+function Logic.dailySkins(day)
+	local all = {}
+	for _, product in Config.Products do
+		if product.skin then
+			table.insert(all, product.skin)
+		end
+	end
+	local today = {}
+	for i = 0, Config.DailySkinCount - 1 do
+		table.insert(today, all[(day + i) % #all + 1])
+	end
+	return today
+end
+
+return Logic
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="6">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="7">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">HogModel</string>
+          <string name="Source"><![CDATA[-- Builds one hog standing on a CFrame. Uses ReplicatedStorage.Assets.HogMesh when it exists.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local HogModel = {}
+
+local CREAM = Color3.fromRGB(255, 226, 180)
+local DARK = Color3.fromRGB(35, 25, 25)
+
+local function part(model, name, size, cframe, color, shape, material)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Shape = shape or Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CFrame = cframe
+	p.Parent = model
+	return p
+end
+
+local function buildFromParts(model, at, scale, color, material)
+	local function add(name, x, y, z, size, partColor, partMaterial)
+		return part(model, name, Vector3.new(size, size, size) * scale,
+			at * CFrame.new(x * scale, y * scale, z * scale), partColor, nil, partMaterial)
+	end
+	-- Front of the hog is -Z.
+	add("Back", 0, 1.7, 0.35, 3, color, material)
+	add("Belly", 0, 1.45, -0.35, 2.5, CREAM)
+	add("Head", 0, 2.45, -0.75, 1.9, CREAM)
+	add("Nose", 0, 2.4, -1.75, 0.38, DARK)
+	for _, side in { -1, 1 } do
+		add("Eye", side * 0.45, 2.75, -1.5, 0.42, DARK)
+		add("Shine", side * 0.4, 2.85, -1.68, 0.14, Color3.new(1, 1, 1))
+		add("Ear", side * 0.85, 3.2, -0.45, 0.6, CREAM)
+		add("Foot", side * 0.65, 0.3, -0.85, 0.75, CREAM)
+	end
+	-- Chunky spikes: tilted blocks fanned over the back.
+	for row = 0, 2 do
+		for column = -2, 2 do
+			local angle = CFrame.Angles(math.rad(25 + row * 38), 0, math.rad(column * 28))
+			part(model, "Spike", Vector3.new(0.55, 1, 0.55) * scale,
+				at * CFrame.new(0, 1.7 * scale, 0.35 * scale) * angle * CFrame.new(0, 1.5 * scale, 0),
+				color, Enum.PartType.Block, material)
+		end
+	end
+	add("Strawberry", 0, 3.7, -0.4, 0.75, Color3.fromRGB(230, 40, 50))
+	part(model, "Leaf", Vector3.new(0.5, 0.12, 0.5) * scale,
+		at * CFrame.new(0, 4.08 * scale, -0.4 * scale), Color3.fromRGB(70, 170, 60), Enum.PartType.Block)
+end
+
+local function buildFromMesh(model, template, at, scale)
+	local mesh = template:Clone()
+	if not mesh:IsA("Model") then
+		local wrapper = Instance.new("Model")
+		mesh.Parent = wrapper
+		mesh = wrapper
+	end
+	local size = mesh:GetExtentsSize()
+	mesh:ScaleTo(mesh:GetScale() * 4 * scale / size.Y)
+	for _, item in mesh:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = false
+			item.CanTouch = false
+			item.CanQuery = false
+		end
+	end
+	mesh:PivotTo(at * CFrame.Angles(0, math.rad(Config.MeshTurn), 0))
+	local box, extents = mesh:GetBoundingBox()
+	local center = at * CFrame.new(0, extents.Y / 2, 0)
+	mesh:PivotTo(mesh:GetPivot() + (center.Position - box.Position))
+	mesh.Parent = model
+end
+
+function HogModel.build(unit, skinName, at)
+	local rarity = Config.Rarities[unit.rarity]
+	local skin = Config.Skins[skinName]
+	local scale = 0.8 + unit.level * 0.12
+	local model = Instance.new("Model")
+	model.Name = "Hog"
+
+	-- The coloured stand shows the rarity whatever skin or mesh is used.
+	local stand = part(model, "Stand", Vector3.new(0.3, 5, 5),
+		at * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		rarity.color, Enum.PartType.Cylinder, if unit.rarity >= 4 then Enum.Material.Neon else nil)
+	model.PrimaryPart = stand
+
+	local feet = at * CFrame.new(0, 0.3, 0)
+	local template = ReplicatedStorage.Assets:FindFirstChild("HogMesh")
+	if template and not skin then
+		buildFromMesh(model, template, feet, scale)
+	else
+		buildFromParts(model, feet, scale, if skin then skin.color else rarity.color, skin and skin.material)
+	end
+
+	if unit.rarity >= 4 then
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Color = ColorSequence.new(rarity.color)
+		sparkles.LightEmission = 0.7
+		sparkles.Rate = 4 + unit.rarity
+		sparkles.Lifetime = NumberRange.new(1, 2)
+		sparkles.Speed = NumberRange.new(2, 4)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Size = NumberSequence.new(0.35)
+		sparkles.Parent = stand
+	end
+
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Size = UDim2.fromScale(6, 1.2)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 5.2 * scale, 0)
+	sign.MaxDistance = 70
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = rarity.color
+	label.TextStrokeTransparency = 0
+	label.Text = rarity.name .. (if unit.level > 1 then "  Lv" .. unit.level else "")
+	label.Parent = sign
+	sign.Parent = stand
+	return model
+end
+
+return HogModel
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="9">
+        <Properties>
+          <string name="Name">Main</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[-- Game server: plots, berries, selling, hatching, merging, rebirths, codes and purchases.
+-- The client only sends requests. Every result is decided here.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+local PolicyService = game:GetService("PolicyService")
+local AnalyticsService = game:GetService("AnalyticsService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Logic = require(ReplicatedStorage.Shared.Logic)
+local HogModel = require(script.Parent.HogModel)
+local Profiles = require(script.Parent.Profiles)
+local World = require(script.Parent.World)
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+local stateEvent = Instance.new("RemoteEvent")
+stateEvent.Name = "State"
+stateEvent.Parent = remotes
+local noticeEvent = Instance.new("RemoteEvent")
+noticeEvent.Name = "Notice"
+noticeEvent.Parent = remotes
+local actionFunction = Instance.new("RemoteFunction")
+actionFunction.Name = "Action"
+actionFunction.Parent = remotes
+
+local plots = World.build()
+remotes.Parent = ReplicatedStorage
+
+local sessions = {} -- [player] = session
+local loading = {}
+local randomSource = Random.new()
+local function random(low, high)
+	return randomSource:NextInteger(low, high)
+end
+
+local passById, productById, productBySkin = {}, {}, {}
+for _, pass in Config.Passes do
+	if pass.id ~= 0 then
+		passById[pass.id] = pass
+	end
+end
+for _, product in Config.Products do
+	if product.id ~= 0 then
+		productById[product.id] = product
+	end
+	if product.skin then
+		productBySkin[product.skin] = product
+	end
+end
+
+local FUNNEL = { "Joined", "First sale", "First hatch", "First merge", "First rebirth" }
+local function funnel(player, step)
+	pcall(function()
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, step, FUNNEL[step])
+	end)
+end
+
+local function notify(player, kind, text)
+	noticeEvent:FireClient(player, kind, text)
+end
+
+local function sendState(session)
+	local profile = session.profile
+	session.dirty = false
+	session.coinsStat.Value = profile.coins
+	session.rebirthsStat.Value = profile.rebirths
+	stateEvent:FireClient(session.player, {
+		coins = profile.coins,
+		bagCount = profile.bagCount,
+		bagValue = math.floor(profile.bag * Logic.multiplier(profile, session.passes.DoubleCash)),
+		multiplier = Logic.multiplier(profile, session.passes.DoubleCash),
+		units = #profile.units,
+		eggCost = Logic.eggCost(profile),
+		rebirthCost = Logic.rebirthCost(profile),
+		rebirths = profile.rebirths,
+		totalEggs = profile.totalEggs,
+		luck = profile.luck,
+		canMerge = Logic.canMerge(profile),
+		sold = profile.sold,
+		skins = profile.skins,
+		skin = profile.skin,
+		codeUsed = profile.code ~= "",
+		passes = session.passes,
+		restricted = session.restricted,
+		dailySkins = Logic.dailySkins(math.floor(os.time() / 86400)),
+		plot = session.plot.index,
+	})
+end
+
+local function drawHogs(session)
+	local plot = session.plot
+	plot.hogs:ClearAllChildren()
+	for index, unit in session.profile.units do
+		HogModel.build(unit, session.profile.skin, plot.slots[index]).Parent = plot.hogs
+	end
+	session.dirty = true
+end
+
+local function removeBerry(session, berry)
+	session.berries[berry] = nil
+	session.berryCount -= 1
+	berry:Destroy()
+end
+
+local function clearBerries(session)
+	for berry in session.berries do
+		berry:Destroy()
+	end
+	session.berries = {}
+	session.berryCount = 0
+end
+
+local function dropBerry(session, index, unit)
+	if session.berryCount >= Config.MaxBerries then
+		return
+	end
+	local plot = session.plot
+	local rarity = Config.Rarities[unit.rarity]
+	local berry = Instance.new("Part")
+	berry.Name = "Berry"
+	berry.Shape = Enum.PartType.Ball
+	local size = 1.1 + unit.level * 0.15
+	berry.Size = Vector3.new(size, size, size)
+	berry.Color = rarity.color
+	berry.Material = if unit.rarity >= 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	berry.Anchored = true
+	berry.CanCollide = false
+	berry.CanTouch = false
+	berry.CanQuery = false
+	-- The front half of the plot is kept free for berries.
+	local x = ((index - 1) % 4 - 1.5) * 8.5 + random(-30, 30) / 10
+	berry.CFrame = plot.top * CFrame.new(x, 1, -random(10, 150) / 10)
+	berry.Parent = plot.berries
+	session.berries[berry] = Logic.unitValue(unit)
+	session.berryCount += 1
+end
+
+local function rootOf(player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+local function sendToPlot(session, character)
+	task.spawn(function()
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		task.wait(0.1) -- let the default spawn finish first
+		if root and character.Parent and sessions[session.player] == session then
+			character:PivotTo(session.plot.entry)
+		end
+	end)
+end
+
+local function flatDistance(a, b)
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function updatePlayer(session)
+	local root = rootOf(session.player)
+	local collected = 0
+	for berry, value in session.berries do
+		if session.passes.AutoCollect
+			or (root and (berry.CFrame.Position - root.Position).Magnitude <= Config.PickupRadius) then
+			Logic.collect(session.profile, value)
+			removeBerry(session, berry)
+			collected += 1
+		end
+	end
+	if collected > 0 then
+		session.dirty = true
+		notify(session.player, "Collect", "")
+	end
+	if not root then
+		return
+	end
+	if root.Position.Y < -7 then
+		session.player.Character:PivotTo(session.plot.entry)
+	elseif flatDistance(root.Position, World.SellPosition) <= Config.SellRadius then
+		local firstSale = not session.profile.sold
+		local earned = Logic.sell(session.profile, session.passes.DoubleCash)
+		if earned > 0 then
+			session.dirty = true
+			notify(session.player, "Sell", "+" .. earned .. " coins")
+			if firstSale then
+				funnel(session.player, 2)
+			end
+		end
+	end
+end
+
+-- Requests from the client. Each returns success and an optional message.
+local actions = {}
+
+function actions.Hatch(session)
+	local unit, problem = Logic.hatch(session.profile, random)
+	if not unit then
+		return false, problem
+	end
+	drawHogs(session)
+	if session.profile.totalEggs == 1 then
+		funnel(session.player, 3)
+	end
+	return true, "You hatched: " .. Config.Rarities[unit.rarity].name .. "!", unit.rarity
+end
+
+function actions.Merge(session)
+	local merges = Logic.mergeAll(session.profile)
+	if merges == 0 then
+		return false, "You need 3 hogs of the same rarity and level"
+	end
+	drawHogs(session)
+	funnel(session.player, 4)
+	return true, "Merged into a stronger hog!"
+end
+
+function actions.Release(session)
+	local unit, problem = Logic.releaseWeakest(session.profile)
+	if not unit then
+		return false, problem
+	end
+	drawHogs(session)
+	return true, "Released: " .. Config.Rarities[unit.rarity].name
+end
+
+function actions.Rebirth(session)
+	local success, problem = Logic.rebirth(session.profile)
+	if not success then
+		return false, problem
+	end
+	clearBerries(session)
+	drawHogs(session)
+	funnel(session.player, 5)
+	return true, "Rebirth! All berries now sell for x" .. Logic.multiplier(session.profile, session.passes.DoubleCash)
+end
+
+function actions.Code(session, code)
+	if type(code) ~= "string" or #code > 30 then
+		return false, "This code does not exist"
+	end
+	local used, problem = Logic.redeem(session.profile, code)
+	if not used then
+		return false, problem
+	end
+	drawHogs(session)
+	pcall(function()
+		AnalyticsService:LogCustomEvent(session.player, "Code_" .. used, 1)
+	end)
+	return true, "+" .. Config.CodeCoins .. " coins and a free Rare hog!"
+end
+
+function actions.EquipSkin(session, skin)
+	if skin ~= "" and (type(skin) ~= "string" or not session.profile.skins[skin]) then
+		return false, "You do not own this skin"
+	end
+	session.profile.skin = skin
+	drawHogs(session)
+	return true
+end
+
+function actions.Buy(session, key)
+	for _, pass in Config.Passes do
+		if pass.key == key then
+			if pass.id == 0 then
+				return false, "Coming soon!"
+			elseif session.passes[key] then
+				return false, "You already own this"
+			elseif pass.affectsEggs and session.restricted then
+				return false, "This item is unavailable in your region"
+			end
+			MarketplaceService:PromptGamePassPurchase(session.player, pass.id)
+			return true
+		end
+	end
+	for _, product in Config.Products do
+		if product.key == key then
+			if product.id == 0 then
+				return false, "Coming soon!"
+			elseif product.affectsEggs and session.restricted then
+				return false, "This item is unavailable in your region"
+			elseif product.skin and session.profile.skins[product.skin] then
+				return false, "You already own this"
+			end
+			MarketplaceService:PromptProductPurchase(session.player, product.id)
+			return true
+		end
+	end
+	return false, "Unknown item"
+end
+
+actionFunction.OnServerInvoke = function(player, name, argument)
+	local session = sessions[player]
+	local action = type(name) == "string" and actions[name]
+	if not session or not action then
+		return false, "Still loading..."
+	end
+	local now = os.clock()
+	if now - session.lastAction < 0.15 then
+		return false, "Too fast!"
+	end
+	session.lastAction = now
+	return action(session, argument)
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	local pass, session = passById[passId], sessions[player]
+	if purchased and pass and session then
+		session.passes[pass.key] = true
+		session.dirty = true
+		notify(player, "Buy", pass.name .. " is active!")
+	end
+end)
+
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local session = player and sessions[player]
+	local product = productById[receipt.ProductId]
+	if not session or not product then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local profile = session.profile
+	if not table.find(profile.receipts, receipt.PurchaseId) then
+		Logic.applyProduct(profile, product)
+		table.insert(profile.receipts, receipt.PurchaseId)
+		if #profile.receipts > 200 then
+			table.remove(profile.receipts, 1)
+		end
+		if product.rebirth then
+			clearBerries(session)
+		end
+		drawHogs(session)
+		notify(player, "Buy", product.name .. " received!")
+	end
+	-- Confirm only after the purchase is safely stored. Otherwise Roblox asks again.
+	if Profiles.save(player.UserId, profile) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+local function isRestricted(player)
+	local success, policy = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	return not success or policy.ArePaidRandomItemsRestricted == true
+end
+
+local function ownedPasses(player)
+	local owned = {}
+	for id, pass in passById do
+		local success, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+		end)
+		if success and owns then
+			owned[pass.key] = true
+		end
+	end
+	return owned
+end
+
+local function onPlayerAdded(player)
+	if sessions[player] or loading[player] then
+		return
+	end
+	loading[player] = true
+	local profile = Profiles.load(player.UserId)
+	local passes = ownedPasses(player)
+	local restricted = isRestricted(player)
+	loading[player] = nil
+	if not profile then
+		player:Kick("Your save could not be loaded, so we stopped to protect it. Please rejoin in 3 minutes.")
+		return
+	end
+	if player.Parent ~= Players then
+		Profiles.save(player.UserId, profile, true)
+		return
+	end
+	local plot
+	for _, candidate in plots do
+		if not candidate.owner then
+			plot = candidate
+			break
+		end
+	end
+	if not plot then
+		Profiles.save(player.UserId, profile, true)
+		player:Kick("This server is full. Please join another one.")
+		return
+	end
+	plot.owner = player
+	plot.label.Text = player.DisplayName .. "'s Hogs"
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local coinsStat = Instance.new("NumberValue")
+	coinsStat.Name = "Coins"
+	coinsStat.Parent = stats
+	local rebirthsStat = Instance.new("NumberValue")
+	rebirthsStat.Name = "Rebirths"
+	rebirthsStat.Parent = stats
+	stats.Parent = player
+
+	local session = {
+		player = player,
+		profile = profile,
+		plot = plot,
+		passes = passes,
+		restricted = restricted,
+		berries = {},
+		berryCount = 0,
+		dropClock = 0,
+		lastAction = 0,
+		dirty = true,
+		coinsStat = coinsStat,
+		rebirthsStat = rebirthsStat,
+	}
+	sessions[player] = session
+	drawHogs(session)
+	player.CharacterAdded:Connect(function(character)
+		sendToPlot(session, character)
+	end)
+	if player.Character then
+		sendToPlot(session, player.Character)
+	end
+	funnel(player, 1)
+end
+
+local function onPlayerRemoving(player)
+	local session = sessions[player]
+	if not session then
+		return
+	end
+	sessions[player] = nil
+	clearBerries(session)
+	session.plot.hogs:ClearAllChildren()
+	session.plot.label.Text = "Free plot"
+	session.plot.owner = nil
+	Profiles.save(player.UserId, session.profile, true)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+game:BindToClose(function()
+	local waiting = 0
+	for player in table.clone(sessions) do
+		waiting += 1
+		task.spawn(function()
+			onPlayerRemoving(player)
+			waiting -= 1
+		end)
+	end
+	while waiting > 0 do
+		task.wait(0.1)
+	end
+end)
+
+-- Main loop: berries, pickup, selling and state updates.
+task.spawn(function()
+	while true do
+		local passed = task.wait(0.2)
+		for player, session in table.clone(sessions) do
+			local success, problem = pcall(function()
+				session.dropClock += passed
+				if session.dropClock >= Config.DropInterval then
+					session.dropClock -= Config.DropInterval
+					for index, unit in session.profile.units do
+						dropBerry(session, index, unit)
+					end
+				end
+				if session.profile.luck > 0 then
+					session.profile.luck = math.max(0, session.profile.luck - passed)
+					session.dirty = true
+				end
+				updatePlayer(session)
+				if session.dirty then
+					sendState(session)
+				end
+			end)
+			if not success then
+				warn("[BerryHogs] " .. player.Name .. ": " .. tostring(problem))
+			end
+		end
+	end
+end)
+
+-- Autosave. Also renews the save lock.
+task.spawn(function()
+	while true do
+		task.wait(60)
+		for player, session in table.clone(sessions) do
+			task.spawn(Profiles.save, player.UserId, session.profile)
+		end
+	end
+end)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">Profiles</string>
+          <string name="Source"><![CDATA[-- Loads and saves player data. A lock stops two servers from writing the same save.
+local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Logic = require(ReplicatedStorage.Shared.Logic)
+
+local Profiles = {}
+
+local LOCK_SECONDS = 180 -- autosave renews the lock every 60 seconds
+local serverId = if game.JobId ~= "" then game.JobId else "studio"
+local saving = {}
+local released = {} -- players who left: a late save must not take the lock again
+local memoryOnly = false
+
+local ok, store = pcall(function()
+	return DataStoreService:GetDataStore("BerryHogs_v1")
+end)
+if not ok then
+	store = nil
+end
+
+local function key(userId)
+	return "player_" .. userId
+end
+
+-- Returns the profile, or nil when it cannot be loaded safely.
+function Profiles.load(userId)
+	released[userId] = nil
+	for attempt = 1, 5 do
+		local locked = false
+		local success, result = pcall(function()
+			return store:UpdateAsync(key(userId), function(saved)
+				locked = false
+				saved = saved or {}
+				local lock = saved.lock
+				if lock and lock.server ~= serverId and os.time() - lock.time < LOCK_SECONDS then
+					locked = true
+					return nil
+				end
+				saved.data = Logic.repair(saved.data)
+				saved.lock = { server = serverId, time = os.time() }
+				return saved
+			end)
+		end)
+		if success and result and not locked then
+			return result.data
+		end
+		if not success and RunService:IsStudio() then
+			-- Unpublished place or API access is off: play with a temporary save.
+			memoryOnly = true
+			warn("[BerryHogs] Saving is off in this Studio session: " .. tostring(result))
+			return Logic.newProfile()
+		end
+		if attempt < 5 then
+			task.wait(attempt * 2)
+		end
+	end
+	return nil
+end
+
+-- Returns true only when the data has really been written.
+function Profiles.save(userId, profile, release)
+	if memoryOnly then
+		return true
+	end
+	while saving[userId] do
+		task.wait(0.1)
+	end
+	if released[userId] and not release then
+		return false
+	end
+	saving[userId] = true
+	released[userId] = release
+	local written = false
+	for attempt = 1, 3 do
+		local lost = false
+		local success, result = pcall(function()
+			return store:UpdateAsync(key(userId), function(saved)
+				lost = false
+				if saved and saved.lock and saved.lock.server ~= serverId then
+					lost = true -- another server owns this save now
+					return nil
+				end
+				return {
+					data = profile,
+					lock = if release then nil else { server = serverId, time = os.time() },
+				}
+			end)
+		end)
+		if success and result and not lost then
+			written = true
+			break
+		end
+		if lost then
+			break
+		end
+		task.wait(attempt)
+	end
+	saving[userId] = nil
+	return written
+end
+
+return Profiles
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">World</string>
+          <string name="Source"><![CDATA[-- Builds the island, six plots, the egg pedestal and the sell ring.
+local World = {}
+
+World.PlotCount = 6
+World.SellPosition = Vector3.new(0, 0, 17)
+World.EggPosition = Vector3.new(0, 0, -17)
+
+local function part(parent, name, size, cframe, color, props)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props or {} do
+		p[key] = value
+	end
+	p.CFrame = cframe
+	p.Parent = parent
+	return p
+end
+
+-- A flat disc whose top is at the given height.
+local function disc(parent, name, radius, height, position, color, props)
+	props = props or {}
+	props.Shape = Enum.PartType.Cylinder
+	return part(parent, name, Vector3.new(height, radius * 2, radius * 2),
+		CFrame.new(position - Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), color, props)
+end
+
+local function sign(parent, name, text, offset, color)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = name
+	gui.Size = UDim2.fromScale(14, 2.4)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, offset, 0)
+	gui.MaxDistance = 160
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = parent
+	return label
+end
+
+local function folder(parent, name)
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+local function tree(parent, position, scale)
+	part(parent, "Trunk", Vector3.new(2, 8, 2) * scale, CFrame.new(position + Vector3.new(0, 4 * scale, 0)),
+		Color3.fromRGB(125, 82, 50))
+	for i, size in { 9, 7, 4.5 } do
+		part(parent, "Leaves", Vector3.new(size, 3, size) * scale,
+			CFrame.new(position + Vector3.new(0, (6 + i * 2.6) * scale, 0)) * CFrame.Angles(0, i * 0.6, 0),
+			Color3.fromRGB(70 + i * 12, 165 + i * 12, 75))
+	end
+end
+
+function World.build()
+	local root = folder(workspace, "World")
+	local map = folder(root, "Map")
+	disc(map, "Grass", 100, 8, Vector3.new(0, 0, 0), Color3.fromRGB(126, 205, 92))
+	disc(map, "Sand", 110, 8, Vector3.new(0, -1.5, 0), Color3.fromRGB(245, 220, 150))
+	part(map, "Water", Vector3.new(1200, 1, 1200), CFrame.new(0, -5, 0), Color3.fromRGB(70, 185, 235),
+		{ CanCollide = false, Transparency = 0.15 })
+	disc(map, "Plaza", 30, 0.4, Vector3.new(0, 0.3, 0), Color3.fromRGB(250, 235, 200))
+
+	local spawnPad = Instance.new("SpawnLocation")
+	spawnPad.Name = "Spawn"
+	spawnPad.Size = Vector3.new(8, 0.4, 8)
+	spawnPad.CFrame = CFrame.new(0, 0.4, 0)
+	spawnPad.Anchored = true
+	spawnPad.Neutral = true
+	spawnPad.Color = Color3.fromRGB(255, 255, 255)
+	spawnPad.Material = Enum.Material.SmoothPlastic
+	spawnPad.TopSurface = Enum.SurfaceType.Smooth
+	spawnPad.Parent = map
+
+	local sell = disc(root, "SellRing", 8, 0.4, World.SellPosition + Vector3.new(0, 0.6, 0),
+		Color3.fromRGB(255, 70, 80), { Material = Enum.Material.Neon })
+	sign(sell, "Sign", "SELL BERRIES", 8, Color3.fromRGB(255, 240, 120))
+
+	local egg = folder(root, "EggStand")
+	disc(egg, "Pedestal", 5, 2, World.EggPosition + Vector3.new(0, 2.3, 0), Color3.fromRGB(255, 255, 255))
+	local shell = part(egg, "Egg", Vector3.new(6, 8, 6), CFrame.new(World.EggPosition + Vector3.new(0, 6.3, 0)),
+		Color3.fromRGB(255, 205, 70))
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = shell
+	sign(shell, "Sign", "HATCH AN EGG", 7, Color3.fromRGB(255, 255, 255))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "EggPrompt"
+	prompt.ActionText = "See odds & hatch"
+	prompt.ObjectText = "Egg"
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = shell
+
+	local plotFolder = folder(root, "Plots")
+	local plots = {}
+	for index = 1, World.PlotCount do
+		local angle = (index - 1) * math.pi * 2 / World.PlotCount
+		local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
+		local position = direction * 66
+		local base = CFrame.lookAt(position + Vector3.new(0, 0.5, 0), Vector3.new(0, 0.5, 0))
+		local container = folder(plotFolder, "Plot" .. index)
+		local floor = part(container, "Floor", Vector3.new(36, 1, 36), base, Color3.fromRGB(196, 146, 98))
+		for _, side in { -1, 1 } do
+			part(container, "Fence", Vector3.new(1, 2, 36), base * CFrame.new(side * 18, 1, 0),
+				Color3.fromRGB(255, 250, 240))
+		end
+		part(container, "Fence", Vector3.new(36, 2, 1), base * CFrame.new(0, 1, 18), Color3.fromRGB(255, 250, 240))
+		local label = sign(floor, "Sign", "Free plot", 13, Color3.fromRGB(255, 255, 255))
+
+		local top = base * CFrame.new(0, 0.5, 0)
+		local slots = {}
+		for slot = 0, 7 do
+			-- Two rows of four at the back of the plot. -Z points to the middle of the island.
+			local x = (slot % 4 - 1.5) * 8.5
+			local z = if slot < 4 then 4 else 12
+			slots[slot + 1] = top * CFrame.new(x, 0, z)
+		end
+		plots[index] = {
+			index = index,
+			container = container,
+			hogs = folder(container, "Hogs"),
+			berries = folder(container, "Berries"),
+			label = label,
+			top = top,
+			slots = slots,
+			entry = top * CFrame.new(0, 3.5, -14),
+			owner = nil,
+		}
+		local between = angle + math.pi / World.PlotCount
+		tree(map, Vector3.new(math.sin(between), 0, math.cos(between)) * 82, 1 + (index % 3) * 0.25)
+	end
+	return plots
+end
+
+return World
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="SoundService" referent="12">
+    <Properties>
+      <string name="Name">SoundService</string>
+      <bool name="RespectFilteringEnabled">true</bool>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="13">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+      <float name="CameraMaxZoomDistance">60</float>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="14">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="15">
+        <Properties>
+          <string name="Name">Client</string>
+          <string name="Source"><![CDATA[-- Interface, hints and small animations. Works with touch, mouse and gamepad.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Logic = require(ReplicatedStorage.Shared:WaitForChild("Logic"))
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local action = remotes:WaitForChild("Action")
+local player = Players.LocalPlayer
+local state = nil
+
+local WHITE = Color3.new(1, 1, 1)
+local RED = Color3.fromRGB(240, 70, 85)
+local GREEN = Color3.fromRGB(70, 190, 90)
+local BLUE = Color3.fromRGB(65, 140, 240)
+local PURPLE = Color3.fromRGB(150, 90, 235)
+local GRAY = Color3.fromRGB(130, 135, 150)
+local PANEL = Color3.fromRGB(45, 42, 66)
+
+local function make(class, props, parent)
+	local object = Instance.new(class)
+	for key, value in props do
+		object[key] = value
+	end
+	object.Parent = parent
+	return object
+end
+
+local function round(object, radius)
+	make("UICorner", { CornerRadius = UDim.new(0, radius or 12) }, object)
+	return object
+end
+
+local function text(parent, props)
+	local label = make("TextLabel", {
+		BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextColor3 = WHITE,
+		TextSize = 20, TextWrapped = true, Text = "",
+	}, parent)
+	for key, value in props do
+		label[key] = value
+	end
+	return label
+end
+
+local function button(parent, props, onClick)
+	local b = round(make("TextButton", {
+		Font = Enum.Font.FredokaOne, TextColor3 = WHITE, TextSize = 20, TextWrapped = true,
+		BackgroundColor3 = BLUE, AutoButtonColor = true, Text = "",
+	}, parent))
+	for key, value in props do
+		b[key] = value
+	end
+	b.Activated:Connect(onClick)
+	return b
+end
+
+local function short(number)
+	for _, unit in { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e4, "K" } } do
+		if number >= unit[1] then
+			local size = if unit[2] == "K" then 1e3 else unit[1]
+			return (string.format("%.1f", math.floor(number / size * 10) / 10):gsub("%.0$", "")) .. unit[2]
+		end
+	end
+	return tostring(math.floor(number))
+end
+
+local gui = make("ScreenGui", { Name = "BerryHogs", ResetOnSpawn = false }, player:WaitForChild("PlayerGui"))
+local scale = make("UIScale", {}, gui)
+local camera = workspace.CurrentCamera
+local function fit()
+	local size = camera.ViewportSize
+	scale.Scale = math.clamp(math.min(size.X / 800, size.Y / 480), 0.5, 1.4)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+fit()
+
+-- Sounds
+local sounds = {}
+for name, info in Config.Sounds do
+	if info.id ~= "" then
+		sounds[name] = make("Sound", { Name = name, SoundId = info.id, Volume = info.volume }, SoundService)
+	end
+end
+if sounds.Music then
+	sounds.Music.Looped = true
+	sounds.Music:Play()
+end
+local function play(name, speed)
+	if sounds[name] then
+		sounds[name].PlaybackSpeed = speed or 1
+		sounds[name]:Play()
+	end
+end
+
+-- Top bar
+local top = round(make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(420, 50),
+	BackgroundColor3 = PANEL, BackgroundTransparency = 0.15,
+}, gui))
+local coinsLabel = text(top, { Size = UDim2.fromScale(0.36, 1), TextSize = 24, TextColor3 = Color3.fromRGB(255, 215, 70) })
+local bagLabel = text(top, { Position = UDim2.fromScale(0.36, 0), Size = UDim2.fromScale(0.42, 1), TextSize = 17 })
+local multiplierLabel = text(top, { Position = UDim2.fromScale(0.78, 0), Size = UDim2.fromScale(0.22, 1), TextColor3 = Color3.fromRGB(140, 240, 150) })
+local hint = text(gui, {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(460, 28),
+	TextStrokeTransparency = 0.2,
+})
+local toast = text(gui, {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 92), Size = UDim2.fromOffset(460, 40),
+	TextSize = 28, TextStrokeTransparency = 0, TextTransparency = 1,
+})
+local toastId = 0
+local function showToast(message, color)
+	toastId += 1
+	local id = toastId
+	toast.Text, toast.TextColor3 = message, color or WHITE
+	toast.TextTransparency, toast.TextStrokeTransparency = 0, 0
+	task.delay(2.2, function()
+		if id == toastId then
+			TweenService:Create(toast, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+end
+
+local busy = false
+local function request(name, argument)
+	if busy then
+		return false
+	end
+	busy = true
+	local called, success, message, extra = pcall(function()
+		return action:InvokeServer(name, argument)
+	end)
+	busy = false
+	if not called then
+		showToast("Connection problem, try again", RED)
+		return false
+	end
+	if message then
+		showToast(message, if success then (extra and Config.Rarities[extra].color or GREEN) else RED)
+	end
+	return success, extra
+end
+
+-- Windows
+local windows = {}
+local function window(name, title)
+	local frame = round(make("Frame", {
+		Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromOffset(430, 330), BackgroundColor3 = PANEL, Visible = false, ZIndex = 5, Active = true,
+	}, gui), 18)
+	text(frame, { Text = title, TextSize = 26, Size = UDim2.new(1, -110, 0, 46), Position = UDim2.fromOffset(55, 0), ZIndex = 6 })
+	button(frame, {
+		Text = "X", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -50, 0, 6), BackgroundColor3 = RED, ZIndex = 6,
+	}, function()
+		frame.Visible = false
+	end)
+	windows[name] = frame
+	return frame
+end
+local function toggle(name)
+	for key, frame in windows do
+		frame.Visible = key == name and not frame.Visible
+	end
+end
+
+-- Egg window: the odds are always shown next to the button that spends coins.
+local eggWindow = window("Egg", "Egg odds")
+local oddsLabels = {}
+for index, rarity in Config.Rarities do
+	text(eggWindow, {
+		Text = rarity.name, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(40, 24 + index * 27), Size = UDim2.fromOffset(180, 26), ZIndex = 6,
+	})
+	oddsLabels[index] = text(eggWindow, {
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Position = UDim2.fromOffset(220, 24 + index * 27), Size = UDim2.fromOffset(170, 26), ZIndex = 6,
+	})
+end
+local luckLabel = text(eggWindow, {
+	Position = UDim2.fromOffset(20, 216), Size = UDim2.new(1, -40, 0, 38), TextSize = 15,
+	TextColor3 = Color3.fromRGB(160, 240, 160), ZIndex = 6,
+})
+local hatchButton = button(eggWindow, {
+	Position = UDim2.new(0.5, -150, 1, -68), Size = UDim2.fromOffset(300, 56), TextSize = 24, BackgroundColor3 = GREEN, ZIndex = 6,
+}, function()
+	local success, rarity = request("Hatch")
+	if success then
+		play("Hatch", 0.8 + (rarity or 1) * 0.12)
+	end
+end)
+
+-- Rebirth window
+local rebirthWindow = window("Rebirth", "Rebirth")
+local rebirthText = text(rebirthWindow, { Position = UDim2.fromOffset(25, 60), Size = UDim2.new(1, -50, 0, 170), ZIndex = 6 })
+local rebirthButton = button(rebirthWindow, {
+	Position = UDim2.new(0.5, -150, 1, -76), Size = UDim2.fromOffset(300, 58), TextSize = 24, ZIndex = 6,
+}, function()
+	if request("Rebirth") then
+		play("Hatch", 1.5)
+		rebirthWindow.Visible = false
+	end
+end)
+
+-- Code window
+local codeWindow = window("Code", "Welcome code")
+text(codeWindow, {
+	Text = "Got a code from a video? Type it here for a gift.", Position = UDim2.fromOffset(25, 60),
+	Size = UDim2.new(1, -50, 0, 50), ZIndex = 6,
+})
+local codeBox = round(make("TextBox", {
+	Position = UDim2.new(0.5, -150, 0, 130), Size = UDim2.fromOffset(300, 56), BackgroundColor3 = WHITE,
+	TextColor3 = PANEL, Font = Enum.Font.FredokaOne, TextSize = 26, PlaceholderText = "CODE", Text = "",
+	ClearTextOnFocus = false, ZIndex = 6,
+}, codeWindow))
+button(codeWindow, {
+	Text = "Redeem", Position = UDim2.new(0.5, -150, 0, 205), Size = UDim2.fromOffset(300, 56), BackgroundColor3 = GREEN, ZIndex = 6,
+}, function()
+	if request("Code", codeBox.Text) then
+		play("Hatch", 1.3)
+		codeWindow.Visible = false
+	end
+end)
+
+-- Shop window
+local shopWindow = window("Shop", "Shop")
+local list = make("ScrollingFrame", {
+	Position = UDim2.fromOffset(14, 54), Size = UDim2.new(1, -28, 1, -66), BackgroundTransparency = 1,
+	BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 6,
+}, shopWindow)
+make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+
+local shopRows = {}
+local function addRow(item, order)
+	local row = round(make("Frame", {
+		Size = UDim2.new(1, -14, 0, 66), BackgroundColor3 = Color3.fromRGB(68, 63, 98), LayoutOrder = order, ZIndex = 6,
+	}, list))
+	text(row, {
+		Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 5),
+		Size = UDim2.new(1, -140, 0, 26), ZIndex = 7,
+		TextColor3 = if item.skin and item.skin ~= "Shadow" then Config.Skins[item.skin].color else WHITE,
+	})
+	text(row, {
+		Text = item.info, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 30),
+		Size = UDim2.new(1, -140, 0, 32), ZIndex = 7, TextColor3 = Color3.fromRGB(215, 210, 235),
+	})
+	local buy = button(row, {
+		Position = UDim2.new(1, -120, 0.5, -22), Size = UDim2.fromOffset(110, 44), TextSize = 17, ZIndex = 7,
+	}, function()
+		if item.skin and state and state.skins[item.skin] then
+			request("EquipSkin", if state.skin == item.skin then "" else item.skin)
+		else
+			request("Buy", item.key)
+		end
+	end)
+	table.insert(shopRows, { item = item, row = row, buy = buy })
+end
+for order, item in Config.Passes do
+	addRow(item, order)
+end
+for order, item in Config.Products do
+	addRow(item, 100 + order)
+end
+
+local function refreshShop()
+	for _, entry in shopRows do
+		local item, buy = entry.item, entry.buy
+		local owned = state.passes[item.key] or (item.skin and state.skins[item.skin])
+		entry.row.Visible = not (item.affectsEggs and state.restricted and not owned)
+			and (not item.skin or owned or table.find(state.dailySkins, item.skin) ~= nil)
+		if item.skin and owned then
+			buy.Text = if state.skin == item.skin then "Take off" else "Wear"
+			buy.BackgroundColor3 = PURPLE
+		elseif owned then
+			buy.Text, buy.BackgroundColor3 = "Owned", GRAY
+		elseif item.id == 0 then
+			buy.Text, buy.BackgroundColor3 = "Soon", GRAY
+		else
+			buy.Text, buy.BackgroundColor3 = item.price .. " Robux", GREEN
+		end
+	end
+end
+
+-- Side menu
+local menu = make("Frame", {
+	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(112, 280),
+	BackgroundTransparency = 1,
+}, gui)
+make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, menu)
+local function menuButton(label, color, order, onClick)
+	return button(menu, { Text = label, BackgroundColor3 = color, Size = UDim2.fromOffset(112, 46), TextSize = 19, LayoutOrder = order }, onClick)
+end
+local eggMenu = menuButton("Egg", GREEN, 1, function() toggle("Egg") end)
+local mergeMenu = menuButton("Merge", GRAY, 2, function()
+	if request("Merge") then
+		play("Hatch", 1.2)
+	end
+end)
+local rebirthMenu = menuButton("Rebirth", BLUE, 3, function() toggle("Rebirth") end)
+menuButton("Shop", PURPLE, 4, function() toggle("Shop") end)
+local codeMenu = menuButton("Code", RED, 5, function() toggle("Code") end)
+local releaseMenu = menuButton("Release weakest", GRAY, 6, function() request("Release") end)
+releaseMenu.TextSize = 15
+
+-- Beam that points a new player to the next step
+local world = workspace:WaitForChild("World")
+local sellRing = world:WaitForChild("SellRing")
+local egg = world:WaitForChild("EggStand"):WaitForChild("Egg")
+egg:WaitForChild("EggPrompt").Triggered:Connect(function()
+	if not eggWindow.Visible then
+		toggle("Egg")
+	end
+end)
+local targetPoint = make("Attachment", { Name = "GuideTarget" }, sellRing)
+local beam = make("Beam", {
+	Name = "Guide", Width0 = 1.2, Width1 = 1.2, FaceCamera = true, Enabled = false, LightEmission = 0.6,
+	Color = ColorSequence.new(Color3.fromRGB(255, 230, 80)), Attachment1 = targetPoint,
+}, sellRing)
+
+local function guide()
+	local message, target = "", nil
+	if state.bagCount == 0 and not state.sold then
+		message = "Walk over the berries on your plot"
+		target = world.Plots:FindFirstChild("Plot" .. state.plot)
+		target = target and target:FindFirstChild("Floor")
+	elseif not state.sold then
+		message, target = "Carry the berries to the red ring", sellRing
+	elseif state.totalEggs == 0 then
+		message, target = "Hatch your first egg!", egg
+	elseif state.canMerge then
+		message = "You can merge 3 hogs - tap Merge"
+	elseif state.units >= Config.MaxUnits then
+		message = "Plot full - release your weakest hog to make room"
+	elseif state.coins >= state.rebirthCost then
+		message = "Rebirth is ready!"
+	end
+	hint.Text = message
+	local character = player.Character
+	local from = character and character:FindFirstChild("HumanoidRootPart")
+	from = from and from:FindFirstChild("RootAttachment")
+	beam.Enabled = target ~= nil and from ~= nil
+	if beam.Enabled then
+		targetPoint.Parent = target
+		beam.Attachment0 = from
+	end
+end
+
+local lastLuck = nil
+local function render()
+	coinsLabel.Text = short(state.coins) .. " coins"
+	bagLabel.Text = state.bagCount .. " berries = " .. short(state.bagValue)
+	multiplierLabel.Text = "x" .. state.multiplier
+	eggMenu.Text = "Egg " .. short(state.eggCost)
+	eggMenu.BackgroundColor3 = if state.coins >= state.eggCost then GREEN else GRAY
+	mergeMenu.BackgroundColor3 = if state.canMerge then PURPLE else GRAY
+	rebirthMenu.BackgroundColor3 = if state.coins >= state.rebirthCost then GREEN else BLUE
+	codeMenu.Visible = not state.codeUsed
+	releaseMenu.Visible = state.units >= Config.MaxUnits and not state.canMerge
+
+	local lucky = state.luck > 0
+	if lucky ~= lastLuck then
+		lastLuck = lucky
+		for index, chance in Logic.odds(lucky) do
+			oddsLabels[index].Text = string.format("%.4f%%", chance)
+		end
+	end
+	luckLabel.Text = if lucky
+		then string.format("Luck Boost is on: %d:%02d left. Odds above include it.", state.luck // 60, state.luck % 60)
+		else (if state.restricted then "" else "Luck Boost rolls twice and keeps the better hog. Secret: 0.1% becomes 0.1999%.")
+	hatchButton.Text = "Hatch for " .. short(state.eggCost) .. " coins"
+	hatchButton.BackgroundColor3 = if state.coins >= state.eggCost then GREEN else GRAY
+
+	rebirthText.Text = "Your berries will sell for " .. (state.rebirths + 2) .. "x instead of " .. (state.rebirths + 1)
+		.. "x, forever.\n\nCoins and hogs reset. You keep skins, passes and one starter hog."
+	rebirthButton.Text = "Rebirth for " .. short(state.rebirthCost) .. " coins"
+	rebirthButton.BackgroundColor3 = if state.coins >= state.rebirthCost then GREEN else GRAY
+	refreshShop()
+	guide()
+end
+
+remotes:WaitForChild("State").OnClientEvent:Connect(function(newState)
+	state = newState
+	render()
+end)
+remotes:WaitForChild("Notice").OnClientEvent:Connect(function(kind, message)
+	play(if kind == "Buy" then "Hatch" else kind, if kind == "Collect" then 0.9 + math.random() * 0.3 else 1)
+	if message ~= "" then
+		showToast(message, Color3.fromRGB(255, 215, 70))
+	end
+end)
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>
