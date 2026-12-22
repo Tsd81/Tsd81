@@ -1,0 +1,236 @@
+-- The player's side: input, the lamp wheel, and passing server news to the screen.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Island = require(ReplicatedStorage.Shared:WaitForChild("Island"))
+local Packet = require(ReplicatedStorage.Shared:WaitForChild("Packet"))
+local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
+local Creatures = require(script.Parent:WaitForChild("Creatures"))
+local Interface = require(script.Parent:WaitForChild("Interface"))
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local runFolder = ReplicatedStorage:WaitForChild("Run")
+local island = workspace:WaitForChild("Island")
+local actionEvent = remotes:WaitForChild("Action")
+local function send(name, value)
+	actionEvent:FireServer(name, value)
+end
+
+local context = { run = runFolder, profile = nil, send = send }
+local beamTarget, beamYaw = 0, 0
+local hurt = 0
+
+-- News from the server ---------------------------------------------------------
+remotes:WaitForChild("Snapshot").OnClientEvent:Connect(function(data)
+	local yaw, list = Packet.read(data)
+	beamTarget = yaw
+	Creatures.sync(list)
+end)
+
+remotes:WaitForChild("Profile").OnClientEvent:Connect(function(profile)
+	context.profile = profile
+	Interface.draw(context)
+end)
+
+remotes:WaitForChild("Notice").OnClientEvent:Connect(function(kind, value)
+	if kind == "open" then
+		Interface.open(value, context)
+	elseif kind == "page" then
+		Interface.page(value)
+	else
+		Interface.notify(kind, value)
+	end
+end)
+
+local effects = {}
+function effects.phase(phase, storm)
+	if phase == "night" then
+		Interface.notify("bad", if storm then "A storm rolls in. They are coming in numbers" else "Night falls. Something is walking out of the sea")
+		Atmosphere.play("horn", 0.7)
+	else
+		Interface.notify("good", "Morning. The tide has left new things on the beach")
+	end
+end
+function effects.finished(data)
+	Interface.close()
+	Interface.result(data)
+	if data.won then
+		Atmosphere.play("horn", 0.9, 1.15)
+	end
+end
+function effects.burned(x, z, kind)
+	Atmosphere.burned(x, z, kind)
+	Atmosphere.play("creature", 0.4, if kind == 3 then 0.7 else 1 + math.random() * 0.2)
+end
+function effects.flare(x, z)
+	Atmosphere.flare(x, z)
+end
+function effects.hurt()
+	hurt = 1
+	Atmosphere.play("hit", 0.6)
+end
+function effects.generatorHit()
+	Atmosphere.play("generator", 0.5)
+end
+function effects.fuelled() end
+remotes:WaitForChild("Effect").OnClientEvent:Connect(function(name, ...)
+	if effects[name] then
+		effects[name](...)
+	end
+end)
+
+-- State in one plain table -------------------------------------------------------
+local function readRun()
+	local run = {}
+	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0 } do
+		local value = runFolder:GetAttribute(key)
+		run[key] = if value == nil then default else value
+	end
+	return run
+end
+local function readMe(run)
+	local me = {}
+	for key, default in { wood = 0, oil = 0, scrap = 0, flares = 0, flash = false, down = false, class = "keeper", battery = 100 } do
+		local value = player:GetAttribute(key)
+		me[key] = if value == nil then default else value
+	end
+	me.operating = run.Operator == player.UserId
+	return me
+end
+for _, key in { "Scrap", "Upgrade_lens", "Upgrade_tank", "Upgrade_winch" } do
+	runFolder:GetAttributeChangedSignal(key):Connect(function()
+		Interface.draw(context)
+	end)
+end
+player:GetAttributeChangedSignal("flares"):Connect(function()
+	Interface.draw(context)
+end)
+
+-- Prompts: nobody helps themselves up, and medics are faster ------------------------
+ProximityPromptService.PromptShown:Connect(function(item)
+	if item.Name == "Revive" then
+		if player.Character and item:IsDescendantOf(player.Character) then
+			item.Enabled = false
+		elseif player:GetAttribute("class") == "medic" then
+			item.HoldDuration = Config.ReviveTime / 2
+		end
+	end
+end)
+
+-- Tools ------------------------------------------------------------------------------
+local operating = false
+local function toggleTorch()
+	if not operating then
+		send("flash", not player:GetAttribute("flash"))
+	end
+end
+local function throwFlare()
+	if not operating then
+		send("flare")
+	end
+end
+local function leaveLamp()
+	if operating then
+		send("leaveLamp")
+	end
+end
+Interface.torchButton.Activated:Connect(toggleTorch)
+Interface.flareButton.Activated:Connect(throwFlare)
+Interface.leaveButton.Activated:Connect(leaveLamp)
+
+UserInputService.InputBegan:Connect(function(input, handled)
+	if handled then
+		return
+	end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonL1 then
+		toggleTorch()
+	elseif key == Enum.KeyCode.G or key == Enum.KeyCode.ButtonR1 then
+		throwFlare()
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonB then
+		leaveLamp()
+	end
+end)
+
+-- The lamp wheel: the camera moves up to the glass and looks along the light -------------
+local camera = workspace.CurrentCamera
+local aimYaw, aimPitch, sinceAim = 0, -16, 0
+local stick = Vector2.zero
+local LAMP = Vector3.new(Island.Lighthouse.x, Island.LampHeight, Island.Lighthouse.z)
+
+local function look(delta, speed)
+	-- Turning right lowers the yaw, because yaw 90 points along +X
+	aimYaw = (aimYaw - delta.X * speed) % 360
+	aimPitch = math.clamp(aimPitch - delta.Y * speed, -50, 4)
+end
+UserInputService.InputChanged:Connect(function(input)
+	if not operating then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		look(input.Delta, 0.22)
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		look(input.Delta, 0.3)
+	elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+		stick = if input.Position.Magnitude > 0.15 then Vector2.new(input.Position.X, -input.Position.Y) else Vector2.zero
+	end
+end)
+
+local function setOperating(on)
+	if on == operating then
+		return
+	end
+	operating = on
+	stick = Vector2.zero
+	if on then
+		aimYaw, aimPitch = beamYaw, -16
+		camera.CameraType = Enum.CameraType.Scriptable
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		Interface.close()
+	else
+		camera.CameraType = Enum.CameraType.Custom
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+end
+
+-- Every frame ------------------------------------------------------------------------------
+local hopper = island:FindFirstChild("Hopper", true)
+local bench = island:FindFirstChild("Workbench", true)
+
+RunService.RenderStepped:Connect(function(dt)
+	camera = workspace.CurrentCamera
+	local run = readRun()
+	local me = readMe(run)
+	setOperating(me.operating)
+
+	-- The beam follows the server, smoothed
+	beamYaw = (beamYaw + ((beamTarget - beamYaw + 180) % 360 - 180) * (1 - math.exp(-10 * dt))) % 360
+	if operating then
+		look(stick, 90 * dt)
+		sinceAim += dt
+		if sinceAim > 0.1 then
+			sinceAim = 0
+			send("aim", aimYaw)
+		end
+		local direction = CFrame.Angles(0, math.rad(aimYaw + 180), 0) * CFrame.Angles(math.rad(aimPitch), 0, 0)
+		local flat = Vector3.new(math.sin(math.rad(aimYaw)), 0, math.cos(math.rad(aimYaw)))
+		camera.CFrame = CFrame.new(LAMP + flat * 7.2 + Vector3.new(0, 1.6, 0)) * direction
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	end
+
+	Atmosphere.setBeam(beamYaw, run.Lit and run.Phase == "night", operating)
+	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera)
+	Creatures.update(dt, os.clock())
+
+	hurt = math.max(0, hurt - dt * 1.6)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local position = if root then root.Position else camera.CFrame.Position
+	Interface.update(run, me, if operating then math.huge else Creatures.nearest(position), hurt)
+	Interface.fuelSign(hopper, not operating and (me.wood + me.oil > 0 or run.Fuel < 20), position)
+	Interface.benchSign(bench, not operating and me.scrap > 0, position)
+end)
