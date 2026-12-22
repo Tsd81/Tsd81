@@ -22,6 +22,7 @@ end)
 R.implementMethod("Instance", "GetPropertyChangedSignal", function(item, name) return (H.event(item, name)) end)
 R.implementMethod("Instance", "GetAttributeChangedSignal", function(item, name) return (H.event(item, "@" .. name)) end)
 R.implementMethod("ParticleEmitter", "Emit", function() end)
+R.implementMethod("Sound", "Play", function() end)
 local moved = 0
 R.implementMethod("Workspace", "BulkMoveTo", function(_, parts, frames)
 	check("every part has a place", #parts == #frames)
@@ -44,7 +45,7 @@ run.Name = "Run"
 run.Parent = RS
 local island = R.Instance.new("Folder")
 island.Name = "Island"
-for _, name in { "Hopper", "Workbench" } do
+for _, name in { "Hopper", "Workbench", "Castaway" } do
 	local item = R.Instance.new("Part")
 	item.Name = name
 	item.Position = Vector3.new(4, 40, 4)
@@ -158,6 +159,38 @@ check("E leaves the wheel", last("leaveLamp"))
 state({ Operator = 0 })
 draw()
 check("camera is given back", camera.CameraType == Enum.CameraType.Custom)
+
+-- Second version: cards, special nights, the giant, shades
+state({ Phase = "day", Night = 5, Storm = false, Event = "giant", Cards = "beam,blood,scrap", Votes = "0,1,0", CardTime = 20 })
+draw()
+check("cards are shown", shows("Burning Lens") and shows("Blood Tide") and shows("[2]   Votes: 1"))
+check("tonight is announced", shows("Tonight: The Deep One"))
+press(Enum.KeyCode.Three)
+check("number key votes", last("vote") and sent[#sent][2] == 3)
+state({ Phase = "night", Cards = "", Votes = "", Leaking = true, BagBonus = 1 })
+draw()
+check("leak objective", shows("The tank is leaking!") and shows("/6"))
+state({ Leaking = false, Castaway = "guided", Guide = 7 })
+draw()
+check("castaway objective", shows("Lead the castaway"))
+fire("Effect", "phase", "night", false, "giant")
+for kind = 4, 7 do fire("Effect", "arrived", kind) end
+local function group(lit)
+	local list = {}
+	for kind = 4, 7 do list[#list + 1] = { id = kind, kind = kind, x = 60 + kind * 4, z = 70, lit = lit, hitting = kind == 4, hp = 30, maxHp = 60 } end
+	fire("Snapshot", Packet.write(40, list))
+	draw(3)
+end
+group(false)
+check("a shade hides in the dark", Workspace.Creatures.Shade.chest.Transparency == 1 and Workspace.Creatures.Shade.eyeL.Transparency == 0)
+group(true)
+check("light shows the shade", Workspace.Creatures.Shade.chest.Transparency == 0)
+check("the giant has a health bar", shows("THE DEEP ONE"))
+env.require(place:GetService("StarterPlayer").StarterPlayerScripts.Client.Creatures).onStomp(50, 50)
+fire("Effect", "burned", 20, 40, 6)
+state({ Event = "fog" })
+draw(100)
+check("the white night is thick", place:GetService("Lighting").Atmosphere.Density > 0.65, place:GetService("Lighting").Atmosphere.Density)
 
 state({ Phase = "won" })
 fire("Effect", "finished", { won = true, reason = "The rescue ship is here", nights = 10, kills = 99 })

@@ -60,10 +60,11 @@ Config.ItemsPerPlayer = 0.6
 -- Creatures from the sea
 Config.MaxAlive = 40
 Config.BaseCount = 3
-Config.CountPerNight = 1.7
+Config.CountPerNight = 2.1
 Config.CountPerPlayer = 0.9
+Config.SoloCount = 0.85 -- fewer creatures for a lone keeper
 Config.StormCount = 1.3
-Config.HealthGrowth = 0.2
+Config.HealthGrowth = 0.28
 Config.HealthPerPlayer = 0.35 -- tougher creatures for bigger crews
 Config.DarkSpeed = 1.25
 Config.Sight = 45
@@ -73,6 +74,51 @@ Config.Creatures = {
 	{ name = "Drowned", hp = 60, speed = 9, damage = 18, scale = 1, from = 1, share = 1 },
 	{ name = "Crawler", hp = 35, speed = 15, damage = 12, scale = 0.85, from = 3, share = 0.3 },
 	{ name = "Bosun", hp = 220, speed = 6.5, damage = 34, scale = 1.75, from = 5, share = 0.12 },
+	-- Stands at the waterline and sings: the lamp turns slowly until she burns
+	{ name = "Siren", hp = 80, speed = 10, damage = 10, scale = 1.05, from = 7, share = 0.06, sings = true },
+	-- Only its eyes show until light touches it
+	{ name = "Shade", hp = 45, speed = 11, damage = 20, scale = 1, from = 4, share = 0.18 },
+	{ name = "The Deep One", hp = 620, speed = 3.4, damage = 45, scale = 5, from = 99, share = 0, boss = true },
+	{ name = "Castaway", hp = 1, speed = 13, damage = 0, scale = 0.8, from = 99, share = 0, friend = true },
+}
+Config.SirenPull = 0.5 -- lamp speed left for each singing siren
+Config.BossSight = 26
+
+-- What makes each night different. The crew learns it at dawn and can prepare.
+Config.FixedEvents = { [1] = "calm", [2] = "castaway", [5] = "giant", [10] = "giant" }
+Config.Events = {
+	calm = { name = "A quiet night", info = "Learn the lamp while you can" },
+	castaway = { name = "A voice on the beach", info = "Bring the castaway to the cottage before dawn", random = true },
+	swarm = { name = "The crawling tide", info = "Many crawlers, all of them weak", random = true, only = 2, count = 1.4, hp = 0.6 },
+	fog = { name = "The white night", info = "Fog hides everything past a few steps", random = true, count = 0.9 },
+	leak = { name = "Burst pipes", info = "The tank will leak. Keep somebody near the generator", random = true, count = 0.9 },
+	siren = { name = "The singing", info = "Sirens hold the lamp. Burn them first", random = true, count = 0.85 },
+	shades = { name = "Eyes in the dark", info = "Shades walk tonight. Only light shows them", random = true, only = 5, count = 0.9 },
+	giant = { name = "The Deep One", info = "Something enormous is rising from the sea", count = 0.6 },
+}
+Config.SirenTimes = { 80, 58, 36 } -- seconds left in the night
+Config.GiantTime = 76
+Config.CastawayTime = 80
+Config.LeakTimes = { 70, 34 }
+Config.LeakDrain = 3
+Config.PatchTime = 2.5
+Config.CastawayReward = { scrap = 8, shells = 25 }
+Config.GiantReward = { scrap = 12, shells = 60 }
+
+-- At dawn the crew votes for one of three cards. Cards last until the run ends and are free.
+Config.CardTime = 25
+Config.Cards = {
+	{ key = "scrap", name = "Tide's Gift", info = "+10 scrap right now" },
+	{ key = "oil", name = "Oil Slick", info = "+50 fuel right now" },
+	{ key = "flares", name = "Signal Box", info = "2 flares for every keeper" },
+	{ key = "beam", name = "Burning Lens", info = "The beam burns 25% stronger", mod = "beam", times = 1.25 },
+	{ key = "width", name = "Wide Flame", info = "The beam is wider", mod = "width", add = 2 },
+	{ key = "speed", name = "Dry Boots", info = "Everyone walks faster", mod = "speed", add = 2 },
+	{ key = "bag", name = "Deep Pockets", info = "Everyone carries 1 more", mod = "bag", add = 1 },
+	{ key = "armor", name = "Salt Skin", info = "Creatures hurt you 25% less", mod = "armor", times = 0.75 },
+	{ key = "drain", name = "Long Wick", info = "The lamp burns 15% less fuel", mod = "drain", times = 0.85 },
+	{ key = "battery", name = "Dry Cells", info = "Torches last twice as long", mod = "battery", times = 0.5 },
+	{ key = "blood", name = "Blood Tide", info = "Danger: 30% more creatures, 60% more Shells", mod = "crowd", times = 1.3, mod2 = "shells", times2 = 1.6, danger = true },
 }
 
 -- Upgrades for the current run, paid with shared scrap at the workbench
@@ -113,6 +159,15 @@ Config.Products = {
 
 -- Paste sound IDs after uploading the files from the sounds folder. 0 means silent.
 Config.Sounds = { waves = 0, wind = 0, rain = 0, thunder = 0, horn = 0, creature = 0, hit = 0, generator = 0 }
+-- Until then these sounds, which ship inside Roblox, fill in. { file, speed }
+Config.SpareSounds = {
+	waves = { "rbxasset://sounds/action_swim.mp3", 0.45 },
+	wind = { "rbxasset://sounds/action_falling.ogg", 0.5 },
+	hit = { "rbxasset://sounds/action_jump_land.mp3", 0.8 },
+	generator = { "rbxasset://sounds/action_jump_land.mp3", 0.45 },
+	creature = { "rbxasset://sounds/impact_water.mp3", 0.5 },
+	thunder = { "rbxasset://sounds/impact_water.mp3", 0.25 },
+}
 
 Config.Journal = {
 	"Day 1. The company promised a crew of six. There is one plate on the table and it is still warm.",

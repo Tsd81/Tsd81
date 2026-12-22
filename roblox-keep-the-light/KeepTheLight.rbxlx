@@ -151,10 +151,11 @@ Config.ItemsPerPlayer = 0.6
 -- Creatures from the sea
 Config.MaxAlive = 40
 Config.BaseCount = 3
-Config.CountPerNight = 1.7
+Config.CountPerNight = 2.1
 Config.CountPerPlayer = 0.9
+Config.SoloCount = 0.85 -- fewer creatures for a lone keeper
 Config.StormCount = 1.3
-Config.HealthGrowth = 0.2
+Config.HealthGrowth = 0.28
 Config.HealthPerPlayer = 0.35 -- tougher creatures for bigger crews
 Config.DarkSpeed = 1.25
 Config.Sight = 45
@@ -164,6 +165,51 @@ Config.Creatures = {
 	{ name = "Drowned", hp = 60, speed = 9, damage = 18, scale = 1, from = 1, share = 1 },
 	{ name = "Crawler", hp = 35, speed = 15, damage = 12, scale = 0.85, from = 3, share = 0.3 },
 	{ name = "Bosun", hp = 220, speed = 6.5, damage = 34, scale = 1.75, from = 5, share = 0.12 },
+	-- Stands at the waterline and sings: the lamp turns slowly until she burns
+	{ name = "Siren", hp = 80, speed = 10, damage = 10, scale = 1.05, from = 7, share = 0.06, sings = true },
+	-- Only its eyes show until light touches it
+	{ name = "Shade", hp = 45, speed = 11, damage = 20, scale = 1, from = 4, share = 0.18 },
+	{ name = "The Deep One", hp = 620, speed = 3.4, damage = 45, scale = 5, from = 99, share = 0, boss = true },
+	{ name = "Castaway", hp = 1, speed = 13, damage = 0, scale = 0.8, from = 99, share = 0, friend = true },
+}
+Config.SirenPull = 0.5 -- lamp speed left for each singing siren
+Config.BossSight = 26
+
+-- What makes each night different. The crew learns it at dawn and can prepare.
+Config.FixedEvents = { [1] = "calm", [2] = "castaway", [5] = "giant", [10] = "giant" }
+Config.Events = {
+	calm = { name = "A quiet night", info = "Learn the lamp while you can" },
+	castaway = { name = "A voice on the beach", info = "Bring the castaway to the cottage before dawn", random = true },
+	swarm = { name = "The crawling tide", info = "Many crawlers, all of them weak", random = true, only = 2, count = 1.4, hp = 0.6 },
+	fog = { name = "The white night", info = "Fog hides everything past a few steps", random = true, count = 0.9 },
+	leak = { name = "Burst pipes", info = "The tank will leak. Keep somebody near the generator", random = true, count = 0.9 },
+	siren = { name = "The singing", info = "Sirens hold the lamp. Burn them first", random = true, count = 0.85 },
+	shades = { name = "Eyes in the dark", info = "Shades walk tonight. Only light shows them", random = true, only = 5, count = 0.9 },
+	giant = { name = "The Deep One", info = "Something enormous is rising from the sea", count = 0.6 },
+}
+Config.SirenTimes = { 80, 58, 36 } -- seconds left in the night
+Config.GiantTime = 76
+Config.CastawayTime = 80
+Config.LeakTimes = { 70, 34 }
+Config.LeakDrain = 3
+Config.PatchTime = 2.5
+Config.CastawayReward = { scrap = 8, shells = 25 }
+Config.GiantReward = { scrap = 12, shells = 60 }
+
+-- At dawn the crew votes for one of three cards. Cards last until the run ends and are free.
+Config.CardTime = 25
+Config.Cards = {
+	{ key = "scrap", name = "Tide's Gift", info = "+10 scrap right now" },
+	{ key = "oil", name = "Oil Slick", info = "+50 fuel right now" },
+	{ key = "flares", name = "Signal Box", info = "2 flares for every keeper" },
+	{ key = "beam", name = "Burning Lens", info = "The beam burns 25% stronger", mod = "beam", times = 1.25 },
+	{ key = "width", name = "Wide Flame", info = "The beam is wider", mod = "width", add = 2 },
+	{ key = "speed", name = "Dry Boots", info = "Everyone walks faster", mod = "speed", add = 2 },
+	{ key = "bag", name = "Deep Pockets", info = "Everyone carries 1 more", mod = "bag", add = 1 },
+	{ key = "armor", name = "Salt Skin", info = "Creatures hurt you 25% less", mod = "armor", times = 0.75 },
+	{ key = "drain", name = "Long Wick", info = "The lamp burns 15% less fuel", mod = "drain", times = 0.85 },
+	{ key = "battery", name = "Dry Cells", info = "Torches last twice as long", mod = "battery", times = 0.5 },
+	{ key = "blood", name = "Blood Tide", info = "Danger: 30% more creatures, 60% more Shells", mod = "crowd", times = 1.3, mod2 = "shells", times2 = 1.6, danger = true },
 }
 
 -- Upgrades for the current run, paid with shared scrap at the workbench
@@ -204,6 +250,15 @@ Config.Products = {
 
 -- Paste sound IDs after uploading the files from the sounds folder. 0 means silent.
 Config.Sounds = { waves = 0, wind = 0, rain = 0, thunder = 0, horn = 0, creature = 0, hit = 0, generator = 0 }
+-- Until then these sounds, which ship inside Roblox, fill in. { file, speed }
+Config.SpareSounds = {
+	waves = { "rbxasset://sounds/action_swim.mp3", 0.45 },
+	wind = { "rbxasset://sounds/action_falling.ogg", 0.5 },
+	hit = { "rbxasset://sounds/action_jump_land.mp3", 0.8 },
+	generator = { "rbxasset://sounds/action_jump_land.mp3", 0.45 },
+	creature = { "rbxasset://sounds/impact_water.mp3", 0.5 },
+	thunder = { "rbxasset://sounds/impact_water.mp3", 0.25 },
+}
 
 Config.Journal = {
 	"Day 1. The company promised a crew of six. There is one plate on the table and it is still warm.",
@@ -230,6 +285,7 @@ local Island = {}
 Island.Seed = 41.7
 Island.Lighthouse = { x = -62, z = -52, h = 25, r = 26 }
 Island.Cottage = { x = 2, z = -14, h = 15, r = 21 }
+Island.Door = { x = 2, z = 3 } -- in front of the cottage
 Island.LampHeight = 25 + 66
 Island.GalleryHeight = 25 + 58
 Island.TowerRadius = 12
@@ -675,6 +731,16 @@ onPrompt(world.hopper.Load, function(player, session)
 		notify(player, "info", "Scrap goes to the workbench in the cottage")
 	end
 end)
+local patchPrompt = world.hopper.Patch
+local leakSteam = world.folder:FindFirstChild("Leak", true)
+onPrompt(patchPrompt, function(player)
+	Sim.patch(state, player.UserId)
+end)
+onPrompt(world.castaway.Guide, function(player)
+	if Sim.guide(state, player.UserId) then
+		notify(player, "good", "They are holding on to you. Walk to the cottage")
+	end
+end)
 onPrompt(promptIn("Climb"), function(player, session)
 	if not session.sim.down then
 		teleport(player, world.tower.up)
@@ -753,13 +819,13 @@ function handlers.phase(data)
 		page.Transparency = if state.night >= index then 0 else 1
 		page.Read.Enabled = state.night >= index
 	end
-	effectEvent:FireAllClients("phase", data.phase, data.storm)
+	effectEvent:FireAllClients("phase", data.phase, data.storm, data.event)
 end
 
 function handlers.survived(data)
 	for player, session in sessions do
 		local profile = session.profile
-		local shells = Logic.nightReward(data.night, data.kills, data.won)
+		local shells = math.floor(Logic.nightReward(data.night, data.kills, data.won) * (data.bonus or 1))
 		profile.shells += shells
 		profile.best = math.max(profile.best, data.night)
 		if data.won then
@@ -773,6 +839,52 @@ function handlers.survived(data)
 		notify(player, "good", "Night " .. data.night .. " survived. +" .. shells .. " Shells")
 		sendProfile(player)
 	end
+end
+
+local function giveShells(amount, text)
+	for player, session in sessions do
+		session.profile.shells += amount
+		notify(player, "good", text .. " +" .. amount .. " Shells")
+		sendProfile(player)
+	end
+end
+
+local function tellAll(kind, text)
+	for player in sessions do
+		notify(player, kind, text)
+	end
+end
+
+function handlers.card(data)
+	tellAll("good", data.name .. ": " .. data.info)
+end
+
+function handlers.leak()
+	tellAll("bad", "The tank is leaking! Patch it at the generator")
+end
+
+function handlers.patched()
+	tellAll("good", "The leak is patched")
+end
+
+function handlers.castaway()
+	tellAll("warn", "Somebody is calling for help on the beach")
+end
+
+function handlers.castawaySaved()
+	giveShells(Config.CastawayReward.shells, "The castaway is safe and brought " .. Config.CastawayReward.scrap .. " scrap.")
+end
+
+function handlers.castawayLost()
+	tellAll("bad", "The calling on the beach has stopped")
+end
+
+function handlers.giantDown()
+	giveShells(Config.GiantReward.shells, "The Deep One sinks. +" .. Config.GiantReward.scrap .. " scrap,")
+end
+
+function handlers.arrived(data)
+	effectEvent:FireAllClients("arrived", data.kind)
 end
 
 function handlers.finished(data)
@@ -869,6 +981,10 @@ function actions.upgrade(player, _, key)
 			notify(player, if ok then "good" else "warn", message)
 		end
 	end
+end
+
+function actions.vote(player, _, choice)
+	Sim.vote(state, player.UserId, choice)
 end
 
 function actions.buyFlare(player)
@@ -1028,6 +1144,24 @@ local function publish()
 	run:SetAttribute("Kills", state.kills)
 	-- E also leaves the wheel, so the prompt must be off while somebody holds it
 	lampPrompt.Enabled = state.operator == nil
+	run:SetAttribute("Event", state.event)
+	run:SetAttribute("Leaking", state.leaking)
+	run:SetAttribute("BagBonus", state.mods.bag)
+	local cards = {}
+	for index, card in state.cards or {} do
+		cards[index] = card.key
+	end
+	run:SetAttribute("Cards", table.concat(cards, ","))
+	run:SetAttribute("Votes", if state.cards then table.concat(Sim.countVotes(state), ",") else "")
+	run:SetAttribute("CardTime", math.max(0, math.ceil(state.cardTime)))
+	patchPrompt.Enabled = state.leaking
+	leakSteam.Enabled = state.leaking
+	local castaway = state.castaway
+	run:SetAttribute("Castaway", if not castaway then "" elseif castaway.with then "guided" else "waiting")
+	run:SetAttribute("Guide", if castaway and castaway.with then castaway.with else 0)
+	world.castaway.Guide.Enabled = castaway ~= nil and castaway.with == nil
+	world.castaway.PointLight.Enabled = castaway ~= nil
+	world.castaway.CFrame = if castaway then CFrame.new(castaway.x, Island.height(castaway.x, castaway.z) + 2.5, castaway.z) else CFrame.new(0, -50, 0)
 	for key, level in state.upgrades do
 		run:SetAttribute("Upgrade_" .. key, level)
 	end
@@ -1076,7 +1210,12 @@ local function tick(dt)
 	drainEvents()
 	publish()
 	if next(sessions) ~= nil then
-		snapshotEvent:FireAllClients(Packet.write(state.yaw, state.creatures))
+		local visible = state.creatures
+		if state.castaway then
+			visible = table.clone(visible)
+			table.insert(visible, state.castaway)
+		end
+		snapshotEvent:FireAllClients(Packet.write(state.yaw, visible))
 	end
 end
 
@@ -1265,14 +1404,14 @@ end
 Sim.weight = weight
 
 function Sim.bagSize(player)
-	return Config.BagSize + (if player.class == "runner" then 1 else 0)
+	return Config.BagSize + player.mods.bag + (if player.class == "runner" then 1 else 0)
 end
 
 function Sim.speed(player)
 	if player.down or player.operating then
 		return 0
 	end
-	return Config.WalkSpeed + (if player.class == "runner" then 3 else 0) - weight(player) * Config.CarrySlow
+	return Config.WalkSpeed + player.mods.speed + (if player.class == "runner" then 3 else 0) - weight(player) * Config.CarrySlow
 end
 
 function Sim.tankSize(state)
@@ -1284,7 +1423,10 @@ function Sim.isStorm(night)
 end
 
 function Sim.drain(state)
-	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (state.night - 1))
+	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (state.night - 1)) * state.mods.drain
+	if state.leaking then
+		drain *= Config.LeakDrain
+	end
 	return if Sim.isStorm(state.night) then drain * Config.StormDrain else drain
 end
 
@@ -1298,15 +1440,106 @@ end
 
 function Sim.nightCount(night, players)
 	local total = (Config.BaseCount + Config.CountPerNight * night) * (1 + Config.CountPerPlayer * (players - 1))
+	if players == 1 then
+		total *= Config.SoloCount
+	end
 	return math.floor(if Sim.isStorm(night) then total * Config.StormCount else total)
 end
 
-local function resetPlayer(player)
+local function resetPlayer(state, player)
+	player.mods = state.mods
 	player.wood, player.oil, player.scrap = 0, 0, 0
 	player.flares = Config.StartFlares
 	player.hp, player.down, player.operating = Config.Health, false, false
 	player.battery, player.flash = 100, false
 	player.sinceHit, player.windLeft, player.windUsed = 99, nil, false
+end
+
+-- Tonight's surprise: fixed on some nights, otherwise one that has not come up yet
+local function chooseEvent(state)
+	local fixed = Config.FixedEvents[state.night]
+	if fixed then
+		state.usedEvents[fixed] = true
+		return fixed
+	end
+	local options, fresh = {}, {}
+	for key, info in Config.Events do
+		if info.random then
+			table.insert(options, key)
+			if not state.usedEvents[key] then
+				table.insert(fresh, key)
+			end
+		end
+	end
+	local pool = if #fresh > 0 then fresh else options
+	table.sort(pool)
+	local key = pool[math.min(#pool, 1 + math.floor(state.random() * #pool))]
+	state.usedEvents[key] = true
+	return key
+end
+
+function Sim.offerCards(state)
+	local pool, cards = table.clone(Config.Cards), {}
+	for _ = 1, 3 do
+		table.insert(cards, table.remove(pool, math.min(#pool, 1 + math.floor(state.random() * #pool))))
+	end
+	state.cards, state.votes, state.cardTime = cards, {}, Config.CardTime
+end
+
+function Sim.vote(state, id, choice)
+	if state.cards and state.players[id] and (choice == 1 or choice == 2 or choice == 3) then
+		state.votes[id] = choice
+		return true
+	end
+	return false
+end
+
+function Sim.takeCard(state, card)
+	if card.mod then
+		state.mods[card.mod] = if card.add then state.mods[card.mod] + card.add else state.mods[card.mod] * card.times
+	end
+	if card.mod2 then
+		state.mods[card.mod2] *= card.times2
+	end
+	if card.key == "scrap" then
+		state.scrap += 10
+	elseif card.key == "oil" then
+		state.fuel = math.min(Sim.tankSize(state), state.fuel + 50)
+	elseif card.key == "flares" then
+		for _, player in state.players do
+			player.flares = math.min(Config.MaxFlares, player.flares + 2)
+		end
+	end
+	event(state, "card", { name = card.name, info = card.info })
+end
+
+function Sim.countVotes(state)
+	local votes = { 0, 0, 0 }
+	for id, choice in state.votes do
+		if state.players[id] then
+			votes[choice] += 1
+		end
+	end
+	return votes
+end
+
+local function stepCards(state, dt)
+	if not state.cards then
+		return
+	end
+	state.cardTime -= dt
+	local votes = Sim.countVotes(state)
+	if state.cardTime > 0 and votes[1] + votes[2] + votes[3] < count(state.players) then
+		return
+	end
+	local most, tied = math.max(votes[1], votes[2], votes[3]), {}
+	for index = 1, 3 do
+		if votes[index] == most then
+			table.insert(tied, state.cards[index])
+		end
+	end
+	state.cards = nil
+	Sim.takeCard(state, tied[math.min(#tied, 1 + math.floor(state.random() * #tied))])
 end
 
 function Sim.new(random)
@@ -1362,8 +1595,12 @@ function Sim.reset(state)
 	state.yaw, state.aim = 0, nil
 	state.creatures, state.items, state.flares = {}, {}, {}
 	state.toSpawn, state.spawnIn, state.kills, state.nightKills = 0, 0, 0, 0
+	state.mods = { beam = 1, width = 0, speed = 0, bag = 0, armor = 1, drain = 1, battery = 1, crowd = 1, shells = 1 }
+	state.cards, state.votes, state.cardTime = nil, {}, 0
+	state.usedEvents, state.schedule, state.leaking, state.castaway = {}, {}, false, nil
+	state.event = chooseEvent(state)
 	for _, player in state.players do
-		resetPlayer(player)
+		resetPlayer(state, player)
 		event(state, "revived", { id = player.id })
 	end
 	Sim.spawnItems(state)
@@ -1375,7 +1612,7 @@ function Sim.addPlayer(state, id, class)
 		Sim.reset(state)
 	end
 	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1 }
-	resetPlayer(player)
+	resetPlayer(state, player)
 	state.players[id] = player
 	return player
 end
@@ -1385,6 +1622,10 @@ function Sim.removePlayer(state, id)
 		Sim.leaveLamp(state, id)
 	end
 	state.players[id] = nil
+	state.votes[id] = nil
+	if state.castaway and state.castaway.with == id then
+		state.castaway.with = nil
+	end
 end
 
 -- Actions ------------------------------------------------------------------
@@ -1528,6 +1769,25 @@ function Sim.goDown(state, id)
 	event(state, "down", { id = id, wind = player.windLeft ~= nil })
 end
 
+function Sim.patch(state, id)
+	local player = state.players[id]
+	if state.leaking and player and not player.down then
+		state.leaking = false
+		event(state, "patched", { id = id })
+		return true
+	end
+	return false
+end
+
+function Sim.guide(state, id)
+	local player = state.players[id]
+	if state.castaway and player and not player.down and not state.castaway.with then
+		state.castaway.with = id
+		return true
+	end
+	return false
+end
+
 -- Simulation ---------------------------------------------------------------
 local function hurtCreature(state, creature, amount)
 	creature.hp -= amount
@@ -1536,31 +1796,56 @@ local function hurtCreature(state, creature, amount)
 		state.kills += 1
 		state.nightKills += 1
 		event(state, "burned", { x = creature.x, z = creature.z, kind = creature.kind })
+		if Config.Creatures[creature.kind].boss then
+			state.scrap += Config.GiantReward.scrap
+			event(state, "giantDown")
+		end
 	end
 end
 
-local function spawnCreature(state)
-	local kind = 1
+local function spawnCreature(state, forced)
+	local tonight = Config.Events[state.event]
+	local kind = forced or tonight.only or 1
 	for index = #Config.Creatures, 2, -1 do
 		local option = Config.Creatures[index]
-		if state.night >= option.from and state.random() < option.share then
+		if not forced and not tonight.only and state.night >= option.from and state.random() < option.share then
 			kind = index
 			break
 		end
 	end
 	local info = Config.Creatures[kind]
 	local angle = state.random() * math.pi * 2
-	local x, z = Island.shore(angle, -5)
-	local hp = info.hp * (1 + Config.HealthGrowth * (state.night - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
+	if info.boss then
+		angle = math.rad(20 + 50 * state.random()) -- the beaches, where everybody sees it
+	elseif info.sings then
+		angle = math.rad(-25 + 140 * state.random())
+	end
+	local x, z = Island.shore(angle, if info.boss then -12 else -5)
+	local hp = info.hp * (if forced then 1 else tonight.hp or 1) * (1 + Config.HealthGrowth * (state.night - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
 	table.insert(state.creatures, { id = newId(state), kind = kind, x = x, z = z, hp = hp, maxHp = hp, cool = 0 })
 end
 
 local function startNight(state)
 	state.phase, state.time, state.darkFor, state.nightKills = "night", Config.NightLength, 0, 0
-	state.toSpawn = Sim.nightCount(state.night, math.max(1, count(state.players)))
+	local tonight = Config.Events[state.event]
+	state.toSpawn = math.max(1, math.floor(Sim.nightCount(state.night, math.max(1, count(state.players))) * (tonight.count or 1) * state.mods.crowd))
+	state.schedule, state.leaking, state.castaway = {}, false, nil
+	if state.event == "siren" then
+		for _, at in Config.SirenTimes do
+			table.insert(state.schedule, { at = at, kind = 4 })
+		end
+	elseif state.event == "giant" then
+		table.insert(state.schedule, { at = Config.GiantTime, kind = 6 })
+	elseif state.event == "castaway" then
+		table.insert(state.schedule, { at = Config.CastawayTime, castaway = true })
+	elseif state.event == "leak" then
+		for _, at in Config.LeakTimes do
+			table.insert(state.schedule, { at = at, leak = true })
+		end
+	end
 	state.spawnEvery = Config.NightLength * 0.75 / state.toSpawn
 	state.spawnIn = 2
-	event(state, "phase", { phase = "night", storm = Sim.isStorm(state.night) })
+	event(state, "phase", { phase = "night", storm = Sim.isStorm(state.night), event = state.event })
 end
 
 local function finish(state, won, reason)
@@ -1569,6 +1854,7 @@ local function finish(state, won, reason)
 		Sim.leaveLamp(state, state.operator)
 	end
 	state.creatures, state.toSpawn = {}, 0
+	state.schedule, state.leaking, state.castaway, state.cards = {}, false, nil, nil
 	event(state, "finished", {
 		won = won,
 		reason = reason,
@@ -1578,11 +1864,15 @@ local function finish(state, won, reason)
 end
 
 local function endNight(state)
-	event(state, "survived", { night = state.night, kills = state.nightKills, won = state.night >= Config.Nights })
+	event(state, "survived", { night = state.night, kills = state.nightKills, won = state.night >= Config.Nights, bonus = state.mods.shells })
 	for _, creature in state.creatures do
 		event(state, "burned", { x = creature.x, z = creature.z, kind = creature.kind })
 	end
 	state.creatures, state.toSpawn = {}, 0
+	if state.castaway then
+		event(state, "castawayLost")
+	end
+	state.schedule, state.leaking, state.castaway = {}, false, nil
 	for id, player in state.players do
 		if player.down then
 			Sim.revive(state, id)
@@ -1594,6 +1884,8 @@ local function endNight(state)
 	end
 	state.night += 1
 	state.phase, state.time = "day", Config.DayLength
+	state.event = chooseEvent(state)
+	Sim.offerCards(state)
 	Sim.spawnItems(state)
 	event(state, "phase", { phase = "day" })
 end
@@ -1601,6 +1893,11 @@ end
 local function stepBeam(state, dt)
 	if state.aim then
 		local speed = Config.BeamTurn + Config.WinchStep * state.upgrades.winch
+		for _, creature in state.creatures do
+			if creature.singing then
+				speed *= Config.SirenPull
+			end
+		end
 		local turn = angleDifference(state.aim, state.yaw)
 		state.yaw = (state.yaw + math.clamp(turn, -speed * dt, speed * dt)) % 360
 	else
@@ -1615,13 +1912,13 @@ local function inBeam(state, creature)
 	if distance < Config.BeamMinRange or distance > Config.BeamMaxRange then
 		return false
 	end
-	local half = Config.BeamHalfWidth + Config.LensWidth * state.upgrades.lens + math.deg(math.atan(1.5 / distance))
+	local half = Config.BeamHalfWidth + Config.LensWidth * state.upgrades.lens + state.mods.width + math.deg(math.atan(1.5 * Config.Creatures[creature.kind].scale / distance))
 	return math.abs(angleDifference(math.deg(math.atan2(dx, dz)), state.yaw)) <= half
 end
 Sim.inBeam = inBeam
 
-local function findTarget(state, creature, ground)
-	local best, bestDistance = nil, Config.Sight
+local function findTarget(state, creature)
+	local best, bestDistance = nil, if Config.Creatures[creature.kind].boss then Config.BossSight else Config.Sight
 	for _, player in state.players do
 		-- Players high up in the tower are out of reach
 		if not player.down and player.y < Island.height(player.x, player.z) + 14 then
@@ -1642,7 +1939,7 @@ local function stepCreature(state, creature, dt, lampLit)
 
 	if lampLit and inBeam(state, creature) then
 		local operator = state.operator and state.players[state.operator]
-		local damage = Config.BeamDamage * (1 + Config.LensDamage * state.upgrades.lens)
+		local damage = Config.BeamDamage * state.mods.beam * (1 + Config.LensDamage * state.upgrades.lens)
 		if operator and operator.class == "gunner" then
 			damage *= 1.25
 		end
@@ -1665,13 +1962,20 @@ local function stepCreature(state, creature, dt, lampLit)
 				local dot = if distance < 1 then 1 else (dx * player.lx + dz * player.lz) / distance
 				if dot > math.cos(math.rad(Config.FlashAngle)) then
 					creature.lit = true
-					speed *= Config.FlashSlow
+					if not info.boss then
+						speed *= Config.FlashSlow
+					end
 					hurtCreature(state, creature, Config.FlashDamage * dt)
 				end
 			end
 		end
 	end
 	if creature.dead then
+		return
+	end
+
+	if info.sings and Island.height(creature.x, creature.z) > 0.8 then
+		creature.singing, creature.hitting = true, true
 		return
 	end
 
@@ -1691,7 +1995,7 @@ local function stepCreature(state, creature, dt, lampLit)
 		if creature.cool <= 0 then
 			creature.cool = Config.HitTime
 			if player then
-				player.hp -= info.damage
+				player.hp -= info.damage * state.mods.armor
 				player.sinceHit = 0
 				event(state, "hit", { id = player.id, damage = info.damage })
 				if player.hp <= 0 then
@@ -1715,6 +2019,51 @@ local function stepCreature(state, creature, dt, lampLit)
 	creature.z += dz * step
 end
 
+local function stepSchedule(state)
+	for index = #state.schedule, 1, -1 do
+		local entry = state.schedule[index]
+		if state.time <= entry.at then
+			table.remove(state.schedule, index)
+			if entry.kind then
+				spawnCreature(state, entry.kind)
+				event(state, "arrived", { kind = entry.kind })
+			elseif entry.leak then
+				state.leaking = true
+				event(state, "leak")
+			else
+				local x, z = Island.shore(math.rad(15 + 70 * state.random()), 2.5)
+				state.castaway = { id = newId(state), kind = 7, x = x, z = z, hp = 1, maxHp = 1 }
+				event(state, "castaway")
+			end
+		end
+	end
+end
+
+-- The castaway walks behind whoever took their hand
+local function stepCastaway(state, dt)
+	local castaway = state.castaway
+	if not castaway then
+		return
+	end
+	local guide = castaway.with and state.players[castaway.with]
+	if not guide or guide.down then
+		castaway.with = nil
+		return
+	end
+	local dx, dz = guide.x - castaway.x, guide.z - castaway.z
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if distance > 5 then
+		local step = math.min(Config.Creatures[7].speed * dt, distance - 5)
+		castaway.x += dx / distance * step
+		castaway.z += dz / distance * step
+	end
+	if (castaway.x - Island.Door.x) ^ 2 + (castaway.z - Island.Door.z) ^ 2 < 14 ^ 2 then
+		state.castaway = nil
+		state.scrap += Config.CastawayReward.scrap
+		event(state, "castawaySaved", { by = guide.id })
+	end
+end
+
 function Sim.step(state, dt)
 	if next(state.players) == nil then
 		return
@@ -1731,7 +2080,7 @@ function Sim.step(state, dt)
 
 	for id, player in state.players do
 		if player.flash then
-			player.battery = math.max(0, player.battery - Config.BatteryDrain * dt)
+			player.battery = math.max(0, player.battery - Config.BatteryDrain * state.mods.battery * dt)
 			if player.battery == 0 then
 				player.flash = false
 			end
@@ -1752,6 +2101,7 @@ function Sim.step(state, dt)
 	end
 
 	if state.phase == "day" then
+		stepCards(state, dt)
 		if state.time <= 0 then
 			startNight(state)
 		end
@@ -1760,6 +2110,8 @@ function Sim.step(state, dt)
 		local lampLit = state.fuel > 0
 		state.darkFor = if lampLit then 0 else state.darkFor + dt
 
+		stepSchedule(state)
+		stepCastaway(state, dt)
 		state.spawnIn -= dt
 		if state.toSpawn > 0 and state.spawnIn <= 0 and #state.creatures < Config.MaxAlive then
 			state.spawnIn = state.spawnEvery
@@ -2103,6 +2455,23 @@ local function buildGenerator(parent)
 	smoke.Drag = 0.6
 	smoke.Parent = top
 	prompt(hopper, "Load", "Load fuel", "Generator", 0.4, 12)
+	-- A second key, so patching a leak never mixes with loading fuel
+	local patch = prompt(hopper, "Patch", "Patch the leak", "Generator", Config.PatchTime, 12)
+	patch.KeyboardKeyCode = Enum.KeyCode.R
+	patch.GamepadKeyCode = Enum.KeyCode.ButtonY
+	patch.UIOffset = Vector2.new(0, -80)
+	patch.Enabled = false
+	local steam = Instance.new("ParticleEmitter")
+	steam.Name = "Leak"
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Size = NumberSequence.new(1, 5)
+	steam.Transparency = NumberSequence.new(0.4, 1)
+	steam.Lifetime = NumberRange.new(0.6, 1.2)
+	steam.Speed = NumberRange.new(10, 16)
+	steam.SpreadAngle = Vector2.new(25, 25)
+	steam.Rate = 40
+	steam.Enabled = false
+	steam.Parent = tank
 	-- Cable to the tower
 	local from = (frame * CFrame.new(-4.4, 3.4, -0.6)).Position
 	local to = Vector3.new(Island.Lighthouse.x + 8, Island.Lighthouse.h + 9, Island.Lighthouse.z + 5)
@@ -2389,8 +2758,13 @@ function World.build()
 	spawnPad.Duration = 0
 	spawnPad.Parent = folder
 
+	-- Follows the castaway around; the figure itself is drawn on the players' devices
+	local castaway = part(folder, Vector3.new(2, 5, 2), CFrame.new(0, -50, 0), M.SmoothPlastic, rgb(255, 255, 255), { Name = "Castaway", Transparency = 1, CanCollide = false })
+	light(castaway, rgb(255, 196, 120), 16, 1.6).Enabled = false
+	prompt(castaway, "Guide", "Take their hand", "Castaway", 0.5, 12).Enabled = false
+
 	folder.Parent = workspace
-	return { folder = folder, items = items, pages = pages, tower = lighthouse, hopper = generator.hopper, bench = cottage.bench, locker = cottage.locker, spawn = spawnPad }
+	return { castaway = castaway, folder = folder, items = items, pages = pages, tower = lighthouse, hopper = generator.hopper, bench = cottage.bench, locker = cottage.locker, spawn = spawnPad }
 end
 
 return World
@@ -2497,6 +2871,11 @@ local LOOKS = {
 		Density = 0.53, Haze = 2.4, Glare = 0, Air = rgb(38, 47, 58), Decay = rgb(12, 15, 20),
 		Saturation = -0.36, Contrast = 0.2, Tint = rgb(220, 232, 248), Cover = 0.98, Wave = 1, Rain = 1, Fog = 1,
 	},
+	white = { -- the white night
+		Brightness = 0.8, Exposure = 0.1, Ambient = rgb(14, 17, 21), Outdoor = rgb(34, 40, 48),
+		Density = 0.72, Haze = 6, Glare = 0, Air = rgb(78, 88, 98), Decay = rgb(44, 50, 58),
+		Saturation = -0.45, Contrast = 0.06, Tint = rgb(232, 240, 250), Cover = 1, Wave = 0.15, Rain = 0, Fog = 4,
+	},
 }
 
 local function mix(a, b, t)
@@ -2517,12 +2896,12 @@ function Atmosphere.clock(phase, left)
 	return 6.6
 end
 
-function Atmosphere.look(clock, storm)
+function Atmosphere.look(clock, storm, thick)
 	local hour = clock % 24
 	local daylight = Island.smooth(6, 8.4, hour) * (1 - Island.smooth(16, 17.8, hour))
 	local dark = 1 - Island.smooth(5.2, 6.4, hour) * (1 - Island.smooth(17.8, 18.8, hour))
 	local look = mix(LOOKS.dusk, LOOKS.day, daylight)
-	return mix(look, mix(LOOKS.night, LOOKS.storm, storm), dark)
+	return mix(look, mix(mix(LOOKS.night, LOOKS.storm, storm), LOOKS.white, thick or 0), dark)
 end
 
 local air = Lighting:WaitForChild("Atmosphere")
@@ -2617,12 +2996,15 @@ function Atmosphere.setBeam(yaw, lit, operating)
 end
 
 -- Sound -----------------------------------------------------------------------------
-local sounds = {}
+local sounds, speeds = {}, {}
 for name, id in Config.Sounds do
-	if id ~= 0 then
+	local spare = Config.SpareSounds[name]
+	if id ~= 0 or spare then
 		local sound = Instance.new("Sound")
 		sound.Name = name
-		sound.SoundId = "rbxassetid://" .. id
+		sound.SoundId = if id ~= 0 then "rbxassetid://" .. id else spare[1]
+		speeds[name] = if id ~= 0 then 1 else spare[2]
+		sound.PlaybackSpeed = speeds[name]
 		sound.Volume = 0
 		sound.Looped = name == "waves" or name == "wind" or name == "rain"
 		sound.Parent = SoundService
@@ -2636,7 +3018,7 @@ function Atmosphere.play(name, volume, pitch)
 	local sound = sounds[name]
 	if sound then
 		sound.Volume = volume or 0.6
-		sound.PlaybackSpeed = pitch or 1
+		sound.PlaybackSpeed = (pitch or 1) * speeds[name]
 		sound:Play()
 	end
 end
@@ -2647,16 +3029,17 @@ local function loopVolume(name, volume)
 end
 
 -- Every frame -------------------------------------------------------------------------
-local stormAmount, flash, nextStrike = 0, 0, 12
+local stormAmount, thickAmount, flash, nextStrike = 0, 0, 0, 12
 local clockNow = 7
 
-function Atmosphere.update(dt, phase, left, storm, camera)
+function Atmosphere.update(dt, phase, left, storm, camera, thick)
+	thickAmount += ((if thick then 1 else 0) - thickAmount) * math.min(1, dt * 0.4)
 	stormAmount += ((if storm then 1 else 0) - stormAmount) * math.min(1, dt * 0.4)
 	local target = Atmosphere.clock(phase, left)
 	-- The server sends whole seconds, so ease towards them
 	local gap = (target - clockNow + 12) % 24 - 12
 	clockNow += gap * math.min(1, dt * 1.2)
-	local look = Atmosphere.look(clockNow, stormAmount)
+	local look = Atmosphere.look(clockNow, stormAmount, thickAmount)
 
 	if stormAmount > 0.6 then
 		nextStrike -= dt
@@ -2702,7 +3085,7 @@ end
 
 function Atmosphere.burned(x, z, kind)
 	local at = Vector3.new(x, math.max(0, Island.height(x, z)) + 3, z)
-	local size = if kind == 3 then 2 else 1
+	local size = if kind == 6 then 5 elseif kind == 3 then 2 else 1
 	burst(at, {
 		Texture = SMOKE, Rate = 0, Speed = NumberRange.new(4, 12), Lifetime = NumberRange.new(1.2, 2.4), Size = NumberSequence.new(3 * size, 9 * size),
 		Transparency = NumberSequence.new(0.45, 1), Color = ColorSequence.new(rgb(206, 214, 214)), LightInfluence = 0.8,
@@ -2769,7 +3152,8 @@ end
 
 local context = { run = runFolder, profile = nil, send = send }
 local beamTarget, beamYaw = 0, 0
-local hurt = 0
+local hurt, shake = 0, 0
+local camera = workspace.CurrentCamera
 
 -- News from the server ---------------------------------------------------------
 remotes:WaitForChild("Snapshot").OnClientEvent:Connect(function(data)
@@ -2794,10 +3178,14 @@ remotes:WaitForChild("Notice").OnClientEvent:Connect(function(kind, value)
 end)
 
 local effects = {}
-function effects.phase(phase, storm)
+function effects.phase(phase, storm, event)
 	if phase == "night" then
 		Interface.notify("bad", if storm then "A storm rolls in. They are coming in numbers" else "Night falls. Something is walking out of the sea")
 		Atmosphere.play("horn", 0.7)
+		local tonight = Config.Events[event]
+		if tonight and event ~= "calm" then
+			Interface.notify("warn", tonight.name .. ". " .. tonight.info)
+		end
 	else
 		Interface.notify("good", "Morning. The tide has left new things on the beach")
 	end
@@ -2824,6 +3212,20 @@ function effects.generatorHit()
 	Atmosphere.play("generator", 0.5)
 end
 function effects.fuelled() end
+function effects.arrived(kind)
+	if kind == 6 then
+		Interface.notify("bad", "THE SEA IS STANDING UP")
+		Atmosphere.play("creature", 1, 0.45)
+		shake = 1.2
+	elseif kind == 4 then
+		Interface.notify("warn", "A siren is singing at the waterline. The lamp grows heavy")
+	end
+end
+function Creatures.onStomp(x, z)
+	local distance = (camera.CFrame.Position - Vector3.new(x, 0, z)).Magnitude
+	shake = math.max(shake, math.clamp(1.1 - distance / 220, 0, 1))
+	Atmosphere.play("generator", math.clamp(1.1 - distance / 260, 0.1, 1), 0.6)
+end
 remotes:WaitForChild("Effect").OnClientEvent:Connect(function(name, ...)
 	if effects[name] then
 		effects[name](...)
@@ -2833,7 +3235,7 @@ end)
 -- State in one plain table -------------------------------------------------------
 local function readRun()
 	local run = {}
-	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0 } do
+	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
 		local value = runFolder:GetAttribute(key)
 		run[key] = if value == nil then default else value
 	end
@@ -2888,6 +3290,10 @@ end
 Interface.torchButton.Activated:Connect(toggleTorch)
 Interface.flareButton.Activated:Connect(throwFlare)
 Interface.leaveButton.Activated:Connect(leaveLamp)
+Interface.cardChosen = function(index)
+	send("vote", index)
+end
+local NUMBERS = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3 }
 
 UserInputService.InputBegan:Connect(function(input, handled)
 	if handled then
@@ -2900,11 +3306,12 @@ UserInputService.InputBegan:Connect(function(input, handled)
 		throwFlare()
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonB then
 		leaveLamp()
+	elseif NUMBERS[key] then
+		Interface.choose(NUMBERS[key])
 	end
 end)
 
 -- The lamp wheel: the camera moves up to the glass and looks along the light -------------
-local camera = workspace.CurrentCamera
 local aimYaw, aimPitch, sinceAim = 0, -16, 0
 local stick = Vector2.zero
 local LAMP = Vector3.new(Island.Lighthouse.x, Island.LampHeight, Island.Lighthouse.z)
@@ -2946,6 +3353,7 @@ end
 
 -- Every frame ------------------------------------------------------------------------------
 local hopper = island:FindFirstChild("Hopper", true)
+local castaway = island:FindFirstChild("Castaway", true)
 local bench = island:FindFirstChild("Workbench", true)
 
 RunService.RenderStepped:Connect(function(dt)
@@ -2970,14 +3378,22 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	Atmosphere.setBeam(beamYaw, run.Lit and run.Phase == "night", operating)
-	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera)
+	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night")
 	Creatures.update(dt, os.clock())
 
 	hurt = math.max(0, hurt - dt * 1.6)
+	-- The ground shakes under the giant
+	shake = math.max(0, shake - dt * 1.8)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.CameraOffset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * shake
+	end
+	run.Boss = Creatures.giant()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local position = if root then root.Position else camera.CFrame.Position
 	Interface.update(run, me, if operating then math.huge else Creatures.nearest(position), hurt)
 	Interface.fuelSign(hopper, not operating and (me.wood + me.oil > 0 or run.Fuel < 20), position)
+	Interface.castawaySign(castaway, run.Castaway == "waiting" or (run.Castaway == "guided" and run.Guide ~= player.UserId), position)
 	Interface.benchSign(bench, not operating and me.scrap > 0, position)
 end)
 ]]></string>
@@ -3013,7 +3429,44 @@ local BODY = {
 	{ "eyeL", 0.17, 0.17, 0.17, nil }, { "eyeR", 0.17, 0.17, 0.17, nil },
 }
 
+-- Colours that differ from the usual drowned skin and cloth
+local LOOKS = {
+	[4] = { skin = rgb(150, 168, 166), cloth = rgb(122, 138, 140), weed = rgb(26, 34, 32), eye = rgb(150, 220, 255) },
+	[5] = { skin = rgb(12, 13, 15), cloth = rgb(8, 9, 11), weed = rgb(10, 12, 12), eye = rgb(255, 90, 70) },
+	[6] = { skin = rgb(40, 50, 48), cloth = rgb(26, 32, 33), weed = rgb(30, 46, 34), eye = rgb(255, 176, 70) },
+	[7] = { skin = rgb(196, 152, 126), cloth = rgb(196, 156, 40), weed = rgb(150, 116, 30), eye = rgb(40, 34, 30) },
+}
+-- Extra pieces: name, part it hangs on, size, position on that part, tilt in degrees, colour, is a ball
+local WOOD, IRON = rgb(52, 42, 34), rgb(62, 50, 44)
+local EXTRAS = {
+	[3] = { -- the bosun's cap and whistle
+		{ "cap", "head", { 1.25, 0.4, 1.35 }, { 0, 0.62, 0 }, 0, rgb(20, 24, 32), true },
+		{ "brim", "head", { 1, 0.1, 0.6 }, { 0, 0.5, -0.75 }, -10, rgb(12, 14, 18), false },
+		{ "whistle", "chest", { 0.16, 0.5, 0.16 }, { 0.1, 0.1, -0.68 }, 0, rgb(170, 150, 84), false },
+	},
+	[4] = { -- long wet hair
+		{ "hairBack", "head", { 1.2, 2.6, 0.5 }, { 0, -0.8, 0.5 }, 0, rgb(26, 34, 32), true },
+		{ "hairL", "head", { 0.35, 2.4, 0.5 }, { -0.55, -0.8, -0.1 }, 0, rgb(26, 34, 32), true },
+		{ "hairR", "head", { 0.35, 2.4, 0.5 }, { 0.55, -0.8, -0.1 }, 0, rgb(26, 34, 32), true },
+	},
+	[6] = { -- it carries the masts and plates of the ships it sank
+		{ "mast1", "chest", { 0.2, 4.4, 0.2 }, { 0.5, 1.2, 0.9 }, 42, WOOD, false },
+		{ "mast2", "chest", { 0.16, 3.4, 0.16 }, { -0.6, 0.8, 0.9 }, 58, WOOD, false },
+		{ "mast3", "belly", { 0.14, 2.6, 0.14 }, { 0.1, 0.4, 0.7 }, 70, WOOD, false },
+		{ "yard", "chest", { 1.7, 0.1, 0.1 }, { 0.5, 2, 1.7 }, 42, WOOD, false },
+		{ "plate", "chest", { 1.3, 1, 0.12 }, { 0.2, 0.1, -0.62 }, -6, IRON, false },
+		{ "crown1", "head", { 0.14, 1.1, 0.14 }, { -0.35, 0.95, 0 }, 12, IRON, false },
+		{ "crown2", "head", { 0.14, 1.4, 0.14 }, { 0, 1.05, 0.05 }, 4, IRON, false },
+		{ "crown3", "head", { 0.14, 1, 0.14 }, { 0.36, 0.92, 0 }, 14, IRON, false },
+	},
+	[7] = { -- yellow rain hat
+		{ "hat", "head", { 1.3, 0.8, 1.4 }, { 0, 0.5, 0.05 }, 0, rgb(206, 166, 44), true },
+		{ "hatBrim", "head", { 1.8, 0.12, 2 }, { 0, 0.3, 0 }, 6, rgb(206, 166, 44), true },
+	},
+}
+
 local function build(kind)
+	local look = LOOKS[kind] or {}
 	local scale = Config.Creatures[kind].scale
 	local model = Instance.new("Model")
 	model.Name = Config.Creatures[kind].name
@@ -3024,7 +3477,7 @@ local function build(kind)
 		item.Anchored, item.CanCollide, item.CanQuery, item.CanTouch = true, false, false, false
 		item.Size = Vector3.new(info[2], info[3], info[4]) * scale
 		if info[5] then
-			item.Color = info[5]
+			item.Color = if info[5] == SKIN then look.skin or SKIN elseif info[5] == CLOTH then look.cloth or CLOTH else look.weed or WEED
 			item.Material = Enum.Material.SmoothPlastic
 			item.Reflectance = 0.06 -- wet
 			local mesh = Instance.new("SpecialMesh")
@@ -3033,14 +3486,33 @@ local function build(kind)
 		else
 			item.Shape = Enum.PartType.Ball
 			item.Material = Enum.Material.Neon
-			item.Color = rgb(196, 226, 206)
+			item.Color = look.eye or rgb(196, 226, 206)
 			item.CastShadow = false
 		end
 		item.Parent = model
 		parts[info[1]] = item
 	end
+	for _, extra in EXTRAS[kind] or {} do
+		local item = Instance.new("Part")
+		item.Name = extra[1]
+		item.Anchored, item.CanCollide, item.CanQuery, item.CanTouch = true, false, false, false
+		item.Size = Vector3.new(extra[3][1], extra[3][2], extra[3][3]) * scale
+		item.Color = extra[6]
+		item.Material = if kind == 6 then Enum.Material.CorrodedMetal else Enum.Material.SmoothPlastic
+		if extra[7] then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = item
+		end
+		item.Parent = model
+		parts[extra[1]] = item
+	end
 	local glow = Instance.new("PointLight")
 	glow.Color, glow.Range, glow.Brightness = rgb(170, 214, 190), 7, 0.7
+	if kind == 6 then
+		glow.Color, glow.Range, glow.Brightness = rgb(255, 170, 80), 50, 3
+	end
+	glow.Enabled = kind ~= 7
 	glow.Parent = parts.head
 	local steam = Instance.new("ParticleEmitter")
 	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
@@ -3049,7 +3521,7 @@ local function build(kind)
 	steam.Acceleration, steam.LightInfluence, steam.Enabled = Vector3.new(0, 7, 0), 0.7, false
 	steam.Parent = parts.chest
 	model.Parent = folder
-	return { model = model, parts = parts, steam = steam, scale = scale }
+	return { model = model, parts = parts, steam = steam, scale = scale, eye = look.eye or rgb(196, 226, 206) }
 end
 
 local function limb(joint, angle, length, spread)
@@ -3065,7 +3537,7 @@ function Creatures.pose(kind, foot, stride, hitting, time, id, scale)
 	local sway = math.sin(time * 1.3 + id)
 	local pose = {}
 	local hipHeight = (if crawling then 2.3 else 3.55 + 0.12 * math.abs(math.cos(stride))) * s
-	local lean = if crawling then rad(-72) else rad(-24 + 3 * sway)
+	local lean = if crawling then rad(-72) elseif kind == 7 then rad(-6) else rad(-24 + 3 * sway)
 	local pelvis = foot * CFrame.new(0, hipHeight, 0) * CFrame.Angles(lean, 0, rad(4) * swing)
 	pose.pelvis = pelvis
 	pose.belly = pelvis * CFrame.new(0, 1 * s, 0)
@@ -3081,7 +3553,7 @@ function Creatures.pose(kind, foot, stride, hitting, time, id, scale)
 	pose.eyeR = head * CFrame.new(0.24 * s, 0.1 * s, -0.56 * s)
 
 	local reach = if crawling then rad(110) else rad(30)
-	local strike = if hitting then rad(70) + rad(45) * math.sin(time * 9) else 0
+	local strike = if kind == 4 and hitting then rad(118) + rad(8) * sway elseif hitting then rad(70) + rad(45) * math.sin(time * 9) else 0
 	for side, name in { [-1] = "L", [1] = "R" } do
 		local shoulder = chest * CFrame.new(side * 0.95 * s, 0.6 * s, 0)
 		local arm, elbow = limb(shoulder, reach + strike + side * swing * rad(24), 1.9 * s, side * rad(9))
@@ -3099,7 +3571,21 @@ function Creatures.pose(kind, foot, stride, hitting, time, id, scale)
 	pose.weed1 = chest * CFrame.new(0.7 * s, -0.3 * s, 0.5 * s) * CFrame.Angles(-lean + rad(6) * sway, 0, rad(8))
 	pose.weed2 = chest * CFrame.new(-0.6 * s, -0.1 * s, -0.55 * s) * CFrame.Angles(-lean - rad(8) * sway, 0, rad(-6))
 	pose.weed3 = head * CFrame.new(0.4 * s, -0.35 * s, 0.3 * s) * CFrame.Angles(rad(10) * sway, 0, rad(10))
+	for _, extra in EXTRAS[kind] or {} do
+		local at = extra[4]
+		pose[extra[1]] = pose[extra[2]] * CFrame.new(at[1] * s, at[2] * s, at[3] * s) * CFrame.Angles(rad(extra[5]), 0, 0)
+	end
 	return pose
+end
+
+-- Shades are only eyes until light finds them
+local function show(rig, visible)
+	for name, item in rig.parts do
+		if name ~= "eyeL" and name ~= "eyeR" then
+			item.Transparency = if visible then 0 else 1
+		end
+	end
+	rig.glow.Enabled = visible and rig.kind ~= 7
 end
 
 function Creatures.sync(list)
@@ -3112,13 +3598,20 @@ function Creatures.sync(list)
 			rig.kind, rig.id = data.kind, data.id
 			rig.x, rig.z, rig.stride = data.x, data.z, 0
 			rig.yaw = math.atan2(data.x, data.z) -- facing the island centre
+			rig.glow = rig.parts.head:FindFirstChildOfClass("PointLight")
 			rigs[data.id] = rig
+			if data.kind == 5 then
+				show(rig, false)
+			end
 		end
-		rig.tx, rig.tz, rig.hitting = data.x, data.z, data.hitting
+		rig.tx, rig.tz, rig.hitting, rig.hp = data.x, data.z, data.hitting, data.hp
 		if rig.lit ~= data.lit then
 			rig.lit = data.lit
 			rig.steam.Enabled = data.lit
-			local color = if data.lit then rgb(255, 214, 150) else rgb(196, 226, 206)
+			if rig.kind == 5 then
+				show(rig, data.lit)
+			end
+			local color = if data.lit then rgb(255, 214, 150) else rig.eye
 			rig.parts.eyeL.Color, rig.parts.eyeR.Color = color, color
 		end
 	end
@@ -3130,6 +3623,19 @@ function Creatures.sync(list)
 	end
 end
 
+-- The client replaces this to shake the camera under the giant's steps
+function Creatures.onStomp() end
+
+-- Health of the giant, from 0 to 1, or nil when there is none
+function Creatures.giant()
+	for _, rig in rigs do
+		if rig.kind == 6 then
+			return rig.hp
+		end
+	end
+	return nil
+end
+
 function Creatures.update(dt, time)
 	local parts, frames = {}, {}
 	for _, rig in rigs do
@@ -3138,10 +3644,14 @@ function Creatures.update(dt, time)
 		rig.x += dx
 		rig.z += dz
 		local moved = math.sqrt(dx * dx + dz * dz)
+		local before = rig.stride
 		rig.stride += moved / rig.scale * (if rig.kind == 2 then 1.1 else 0.75)
 		if moved > 0.02 then
 			local gap = (math.atan2(-dx, -dz) - rig.yaw + math.pi) % (2 * math.pi) - math.pi
 			rig.yaw += gap * (1 - math.exp(-6 * dt))
+		end
+		if rig.kind == 6 and rig.stride // math.pi > before // math.pi then
+			Creatures.onStomp(rig.x, rig.z)
 		end
 		local foot = CFrame.new(rig.x, math.max(-7, Island.height(rig.x, rig.z)), rig.z) * CFrame.Angles(0, rig.yaw, 0)
 		for name, frame in Creatures.pose(rig.kind, foot, rig.stride, rig.hitting, time, rig.id, rig.scale) do
@@ -3158,6 +3668,9 @@ end
 function Creatures.nearest(position)
 	local best = math.huge
 	for _, rig in rigs do
+		if rig.kind == 7 then
+			continue
+		end
 		best = math.min(best, math.sqrt((rig.x - position.X) ^ 2 + (rig.z - position.Z) ^ 2))
 	end
 	return best
@@ -3265,6 +3778,69 @@ Interface.leaveButton = make("TextButton", screen, {
 	BackgroundColor3 = INK, BackgroundTransparency = 0.25, Font = BOLD, TextColor3 = PAPER, TextSize = 16, Text = "Leave the wheel [E]",
 })
 round(Interface.leaveButton, 8)
+
+-- What makes tonight special
+local tonight = text(top, { Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
+
+-- The giant's health
+local boss = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 146), Size = UDim2.fromOffset(420, 12), BackgroundColor3 = rgb(34, 24, 22), Visible = false })
+round(boss, 6)
+local bossBar = make("Frame", boss, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = RED })
+round(bossBar, 6)
+text(boss, { Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 18), Font = BOLD, TextSize = 14, Text = "THE DEEP ONE", TextXAlignment = Enum.TextXAlignment.Center })
+
+-- Dawn cards: the crew votes for one of three
+local cardFrame = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 146), Size = UDim2.fromOffset(612, 150), BackgroundTransparency = 1, Visible = false })
+local cardTitle = text(cardFrame, { Size = UDim2.new(1, 0, 0, 22), Font = BOLD, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center })
+local cardButtons = {}
+Interface.cardChosen = function() end
+for index = 1, 3 do
+	local button = make("TextButton", cardFrame, { Position = UDim2.fromOffset((index - 1) * 206, 28), Size = UDim2.fromOffset(200, 112), BackgroundColor3 = INK, BackgroundTransparency = 0.15, Text = "", AutoButtonColor = true })
+	round(button, 8)
+	local outline = make("UIStroke", button, { Color = AMBER, Thickness = 2, Enabled = false, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local name = text(button, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 20), Font = BOLD, TextSize = 16 })
+	local info = text(button, { Position = UDim2.fromOffset(12, 34), Size = UDim2.new(1, -24, 0, 40), TextSize = 14, TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	local votes = text(button, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -8), Size = UDim2.new(1, -24, 0, 16), TextSize = 13 })
+	cardButtons[index] = { button = button, outline = outline, name = name, info = info, votes = votes }
+	button.Activated:Connect(function()
+		Interface.choose(index)
+	end)
+end
+local cardsShown = ""
+function Interface.choose(index)
+	if cardFrame.Visible then
+		for other, card in cardButtons do
+			card.outline.Enabled = other == index
+		end
+		Interface.cardChosen(index)
+	end
+end
+local function drawCards(run, busy)
+	cardFrame.Visible = run.Cards ~= "" and not busy
+	if run.Cards == "" then
+		cardsShown = ""
+		return
+	end
+	if run.Cards ~= cardsShown then
+		cardsShown = run.Cards
+		for index, key in string.split(run.Cards, ",") do
+			for _, card in Config.Cards do
+				if card.key == key then
+					local view = cardButtons[index]
+					view.name.Text, view.info.Text = card.name, card.info
+					view.name.TextColor3 = if card.danger then RED else PAPER
+					view.outline.Enabled = false
+				end
+			end
+		end
+	end
+	cardTitle.Text = "The tide offers one gift. Vote: " .. run.CardTime
+	for index, votes in string.split(run.Votes, ",") do
+		if cardButtons[index] then
+			cardButtons[index].votes.Text = "[" .. index .. "]   Votes: " .. votes
+		end
+	end
+end
 
 -- Messages
 local messages = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(560, 130), BackgroundTransparency = 1 })
@@ -3408,6 +3984,7 @@ local function sign(message)
 end
 Interface.fuelSign = sign("Load fuel")
 Interface.benchSign = sign("Store scrap")
+Interface.castawaySign = sign("Castaway")
 
 -- What should this player do now? One short line, always.
 function Interface.objective(run, me)
@@ -3418,9 +3995,15 @@ function Interface.objective(run, me)
 		return "You are down. Wait for a keeper to help you up"
 	elseif phase == "over" or phase == "won" then
 		return ""
+	elseif run.Leaking and not me.operating then
+		return "The tank is leaking! Hold R at the generator to patch it"
+	elseif run.Castaway == "guided" and run.Guide == player.UserId then
+		return "Lead the castaway to the cottage door"
+	elseif run.Boss and me.operating then
+		return "Keep the light on the giant until it falls"
 	elseif me.operating then
 		return "Turn the light. Hold it on them until they burn"
-	elseif carryingFuel and (used >= Config.BagSize - 1 or phase == "night") then
+	elseif carryingFuel and (used >= Config.BagSize + run.BagBonus - 1 or phase == "night") then
 		return "Load the fuel into the generator by the lighthouse"
 	elseif phase == "day" then
 		if fuel < tank * 0.85 then
@@ -3433,6 +4016,8 @@ function Interface.objective(run, me)
 		return "The lamp is out! Bring any fuel, now"
 	elseif fuel < 25 then
 		return "The lamp is running low. Bring fuel"
+	elseif run.Castaway == "waiting" and run.Operator ~= 0 then
+		return "Somebody is calling on the beach. Go and get them"
 	elseif run.Operator == 0 then
 		return "Climb the lighthouse and aim the light"
 	end
@@ -3450,9 +4035,14 @@ function Interface.update(run, me, danger, hurt)
 		title.Text = "A new watch begins in " .. run.Time
 	end
 	objective.Text = Interface.objective(run, me)
+	local event = Config.Events[run.Event]
+	tonight.Text = if not event or run.Phase == "over" or run.Phase == "won" then "" elseif run.Phase == "day" then "Tonight: " .. event.name .. ". " .. event.info else event.name
+	drawCards(run, opened ~= nil)
+	boss.Visible = run.Boss ~= nil
+	bossBar.Size = UDim2.fromScale(run.Boss or 0, 1)
 	setFuel(run.Fuel, run.Tank, if run.Fuel < 25 then RED else nil)
 	setBattery(me.battery, 100)
-	local size = Config.BagSize + (if me.class == "runner" then 1 else 0)
+	local size = Config.BagSize + run.BagBonus + (if me.class == "runner" then 1 else 0)
 	local used = me.wood * Config.Weight.wood + me.oil * Config.Weight.oil + me.scrap * Config.Weight.scrap
 	bag.Text = "Bag " .. used .. "/" .. size .. "   Wood " .. me.wood .. "  Oil " .. me.oil .. "  Scrap " .. me.scrap
 	Interface.torchButton.TextColor3 = if me.flash then AMBER else PAPER

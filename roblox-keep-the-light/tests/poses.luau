@@ -8,7 +8,7 @@ local Creatures = env.require(source)
 local RS = H.place:GetService("ReplicatedStorage")
 local Island, Config = env.require(RS.Shared.Island), env.require(RS.Shared.Config)
 local out = {}
-for index, spot in { { 1, 18, 62, 0.8, false }, { 1, 30, 70, 2.2, true }, { 2, 8, 66, 1.1, false }, { 3, 24, 82, 0.5, false }, { 1, 2, 80, 4, false }, { 2, 36, 60, 2.6, false } } do
+for index, spot in { { 1, 18, 62, 0.8, false }, { 1, 30, 70, 2.2, true }, { 2, 8, 66, 1.1, false }, { 3, 24, 82, 0.5, false }, { 1, 2, 80, 4, false }, { 2, 36, 60, 2.6, false }, { 6, 92, 104, 0.9, false }, { 4, 62, 118, 1, true }, { 7, 40, 92, 0.6, false }, { 5, 16, 92, 1.4, false } } do
 	local kind, x, z = spot[1], spot[2], spot[3]
 	Creatures.sync({ { id = index, kind = kind, x = x, z = z, hitting = false, lit = false } })
 	local scale = Config.Creatures[kind].scale

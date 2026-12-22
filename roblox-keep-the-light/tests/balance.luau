@@ -46,8 +46,15 @@ local function play(players, skill, runs)
 					return false
 				end
 				p.y = if p.operating then Island.GalleryHeight else Island.height(p.x, p.z)
+				if s.cards and not s.votes[bot.id] then Sim.vote(s, bot.id, 1 + math.floor(random() * 2.99)) end
 				if p.down or bot.wait > 0 then
 					-- waiting
+				elseif s.leaking and bot.id == math.min(2, players) then
+					if p.operating then Sim.leaveLamp(s, bot.id) bot.wait = 2
+					elseif walk(Island.Generator.x, Island.Generator.z, 8) then
+						Sim.patch(s, bot.id)
+						bot.wait = Config.PatchTime
+					end
 				elseif s.phase == "night" and bot.id == 1 and not (s.fuel < 14 and p.wood + p.oil == 0 and players == 1) and p.wood + p.oil == 0 then
 					if not p.operating then
 						if walk(Island.Lighthouse.x + 14, Island.Lighthouse.z + 9, 4) then

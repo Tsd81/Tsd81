@@ -94,6 +94,69 @@ Interface.leaveButton = make("TextButton", screen, {
 })
 round(Interface.leaveButton, 8)
 
+-- What makes tonight special
+local tonight = text(top, { Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
+
+-- The giant's health
+local boss = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 146), Size = UDim2.fromOffset(420, 12), BackgroundColor3 = rgb(34, 24, 22), Visible = false })
+round(boss, 6)
+local bossBar = make("Frame", boss, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = RED })
+round(bossBar, 6)
+text(boss, { Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 18), Font = BOLD, TextSize = 14, Text = "THE DEEP ONE", TextXAlignment = Enum.TextXAlignment.Center })
+
+-- Dawn cards: the crew votes for one of three
+local cardFrame = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 146), Size = UDim2.fromOffset(612, 150), BackgroundTransparency = 1, Visible = false })
+local cardTitle = text(cardFrame, { Size = UDim2.new(1, 0, 0, 22), Font = BOLD, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center })
+local cardButtons = {}
+Interface.cardChosen = function() end
+for index = 1, 3 do
+	local button = make("TextButton", cardFrame, { Position = UDim2.fromOffset((index - 1) * 206, 28), Size = UDim2.fromOffset(200, 112), BackgroundColor3 = INK, BackgroundTransparency = 0.15, Text = "", AutoButtonColor = true })
+	round(button, 8)
+	local outline = make("UIStroke", button, { Color = AMBER, Thickness = 2, Enabled = false, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local name = text(button, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 20), Font = BOLD, TextSize = 16 })
+	local info = text(button, { Position = UDim2.fromOffset(12, 34), Size = UDim2.new(1, -24, 0, 40), TextSize = 14, TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	local votes = text(button, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -8), Size = UDim2.new(1, -24, 0, 16), TextSize = 13 })
+	cardButtons[index] = { button = button, outline = outline, name = name, info = info, votes = votes }
+	button.Activated:Connect(function()
+		Interface.choose(index)
+	end)
+end
+local cardsShown = ""
+function Interface.choose(index)
+	if cardFrame.Visible then
+		for other, card in cardButtons do
+			card.outline.Enabled = other == index
+		end
+		Interface.cardChosen(index)
+	end
+end
+local function drawCards(run, busy)
+	cardFrame.Visible = run.Cards ~= "" and not busy
+	if run.Cards == "" then
+		cardsShown = ""
+		return
+	end
+	if run.Cards ~= cardsShown then
+		cardsShown = run.Cards
+		for index, key in string.split(run.Cards, ",") do
+			for _, card in Config.Cards do
+				if card.key == key then
+					local view = cardButtons[index]
+					view.name.Text, view.info.Text = card.name, card.info
+					view.name.TextColor3 = if card.danger then RED else PAPER
+					view.outline.Enabled = false
+				end
+			end
+		end
+	end
+	cardTitle.Text = "The tide offers one gift. Vote: " .. run.CardTime
+	for index, votes in string.split(run.Votes, ",") do
+		if cardButtons[index] then
+			cardButtons[index].votes.Text = "[" .. index .. "]   Votes: " .. votes
+		end
+	end
+end
+
 -- Messages
 local messages = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(560, 130), BackgroundTransparency = 1 })
 make("UIListLayout", messages, { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) })
@@ -236,6 +299,7 @@ local function sign(message)
 end
 Interface.fuelSign = sign("Load fuel")
 Interface.benchSign = sign("Store scrap")
+Interface.castawaySign = sign("Castaway")
 
 -- What should this player do now? One short line, always.
 function Interface.objective(run, me)
@@ -246,9 +310,15 @@ function Interface.objective(run, me)
 		return "You are down. Wait for a keeper to help you up"
 	elseif phase == "over" or phase == "won" then
 		return ""
+	elseif run.Leaking and not me.operating then
+		return "The tank is leaking! Hold R at the generator to patch it"
+	elseif run.Castaway == "guided" and run.Guide == player.UserId then
+		return "Lead the castaway to the cottage door"
+	elseif run.Boss and me.operating then
+		return "Keep the light on the giant until it falls"
 	elseif me.operating then
 		return "Turn the light. Hold it on them until they burn"
-	elseif carryingFuel and (used >= Config.BagSize - 1 or phase == "night") then
+	elseif carryingFuel and (used >= Config.BagSize + run.BagBonus - 1 or phase == "night") then
 		return "Load the fuel into the generator by the lighthouse"
 	elseif phase == "day" then
 		if fuel < tank * 0.85 then
@@ -261,6 +331,8 @@ function Interface.objective(run, me)
 		return "The lamp is out! Bring any fuel, now"
 	elseif fuel < 25 then
 		return "The lamp is running low. Bring fuel"
+	elseif run.Castaway == "waiting" and run.Operator ~= 0 then
+		return "Somebody is calling on the beach. Go and get them"
 	elseif run.Operator == 0 then
 		return "Climb the lighthouse and aim the light"
 	end
@@ -278,9 +350,14 @@ function Interface.update(run, me, danger, hurt)
 		title.Text = "A new watch begins in " .. run.Time
 	end
 	objective.Text = Interface.objective(run, me)
+	local event = Config.Events[run.Event]
+	tonight.Text = if not event or run.Phase == "over" or run.Phase == "won" then "" elseif run.Phase == "day" then "Tonight: " .. event.name .. ". " .. event.info else event.name
+	drawCards(run, opened ~= nil)
+	boss.Visible = run.Boss ~= nil
+	bossBar.Size = UDim2.fromScale(run.Boss or 0, 1)
 	setFuel(run.Fuel, run.Tank, if run.Fuel < 25 then RED else nil)
 	setBattery(me.battery, 100)
-	local size = Config.BagSize + (if me.class == "runner" then 1 else 0)
+	local size = Config.BagSize + run.BagBonus + (if me.class == "runner" then 1 else 0)
 	local used = me.wood * Config.Weight.wood + me.oil * Config.Weight.oil + me.scrap * Config.Weight.scrap
 	bag.Text = "Bag " .. used .. "/" .. size .. "   Wood " .. me.wood .. "  Oil " .. me.oil .. "  Scrap " .. me.scrap
 	Interface.torchButton.TextColor3 = if me.flash then AMBER else PAPER

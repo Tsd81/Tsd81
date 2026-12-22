@@ -58,6 +58,11 @@ local LOOKS = {
 		Density = 0.53, Haze = 2.4, Glare = 0, Air = rgb(38, 47, 58), Decay = rgb(12, 15, 20),
 		Saturation = -0.36, Contrast = 0.2, Tint = rgb(220, 232, 248), Cover = 0.98, Wave = 1, Rain = 1, Fog = 1,
 	},
+	white = { -- the white night
+		Brightness = 0.8, Exposure = 0.1, Ambient = rgb(14, 17, 21), Outdoor = rgb(34, 40, 48),
+		Density = 0.72, Haze = 6, Glare = 0, Air = rgb(78, 88, 98), Decay = rgb(44, 50, 58),
+		Saturation = -0.45, Contrast = 0.06, Tint = rgb(232, 240, 250), Cover = 1, Wave = 0.15, Rain = 0, Fog = 4,
+	},
 }
 
 local function mix(a, b, t)
@@ -78,12 +83,12 @@ function Atmosphere.clock(phase, left)
 	return 6.6
 end
 
-function Atmosphere.look(clock, storm)
+function Atmosphere.look(clock, storm, thick)
 	local hour = clock % 24
 	local daylight = Island.smooth(6, 8.4, hour) * (1 - Island.smooth(16, 17.8, hour))
 	local dark = 1 - Island.smooth(5.2, 6.4, hour) * (1 - Island.smooth(17.8, 18.8, hour))
 	local look = mix(LOOKS.dusk, LOOKS.day, daylight)
-	return mix(look, mix(LOOKS.night, LOOKS.storm, storm), dark)
+	return mix(look, mix(mix(LOOKS.night, LOOKS.storm, storm), LOOKS.white, thick or 0), dark)
 end
 
 local air = Lighting:WaitForChild("Atmosphere")
@@ -178,12 +183,15 @@ function Atmosphere.setBeam(yaw, lit, operating)
 end
 
 -- Sound -----------------------------------------------------------------------------
-local sounds = {}
+local sounds, speeds = {}, {}
 for name, id in Config.Sounds do
-	if id ~= 0 then
+	local spare = Config.SpareSounds[name]
+	if id ~= 0 or spare then
 		local sound = Instance.new("Sound")
 		sound.Name = name
-		sound.SoundId = "rbxassetid://" .. id
+		sound.SoundId = if id ~= 0 then "rbxassetid://" .. id else spare[1]
+		speeds[name] = if id ~= 0 then 1 else spare[2]
+		sound.PlaybackSpeed = speeds[name]
 		sound.Volume = 0
 		sound.Looped = name == "waves" or name == "wind" or name == "rain"
 		sound.Parent = SoundService
@@ -197,7 +205,7 @@ function Atmosphere.play(name, volume, pitch)
 	local sound = sounds[name]
 	if sound then
 		sound.Volume = volume or 0.6
-		sound.PlaybackSpeed = pitch or 1
+		sound.PlaybackSpeed = (pitch or 1) * speeds[name]
 		sound:Play()
 	end
 end
@@ -208,16 +216,17 @@ local function loopVolume(name, volume)
 end
 
 -- Every frame -------------------------------------------------------------------------
-local stormAmount, flash, nextStrike = 0, 0, 12
+local stormAmount, thickAmount, flash, nextStrike = 0, 0, 0, 12
 local clockNow = 7
 
-function Atmosphere.update(dt, phase, left, storm, camera)
+function Atmosphere.update(dt, phase, left, storm, camera, thick)
+	thickAmount += ((if thick then 1 else 0) - thickAmount) * math.min(1, dt * 0.4)
 	stormAmount += ((if storm then 1 else 0) - stormAmount) * math.min(1, dt * 0.4)
 	local target = Atmosphere.clock(phase, left)
 	-- The server sends whole seconds, so ease towards them
 	local gap = (target - clockNow + 12) % 24 - 12
 	clockNow += gap * math.min(1, dt * 1.2)
-	local look = Atmosphere.look(clockNow, stormAmount)
+	local look = Atmosphere.look(clockNow, stormAmount, thickAmount)
 
 	if stormAmount > 0.6 then
 		nextStrike -= dt
@@ -263,7 +272,7 @@ end
 
 function Atmosphere.burned(x, z, kind)
 	local at = Vector3.new(x, math.max(0, Island.height(x, z)) + 3, z)
-	local size = if kind == 3 then 2 else 1
+	local size = if kind == 6 then 5 elseif kind == 3 then 2 else 1
 	burst(at, {
 		Texture = SMOKE, Rate = 0, Speed = NumberRange.new(4, 12), Lifetime = NumberRange.new(1.2, 2.4), Size = NumberSequence.new(3 * size, 9 * size),
 		Transparency = NumberSequence.new(0.45, 1), Color = ColorSequence.new(rgb(206, 214, 214)), LightInfluence = 0.8,

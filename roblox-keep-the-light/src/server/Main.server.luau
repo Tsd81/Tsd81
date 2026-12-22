@@ -175,6 +175,16 @@ onPrompt(world.hopper.Load, function(player, session)
 		notify(player, "info", "Scrap goes to the workbench in the cottage")
 	end
 end)
+local patchPrompt = world.hopper.Patch
+local leakSteam = world.folder:FindFirstChild("Leak", true)
+onPrompt(patchPrompt, function(player)
+	Sim.patch(state, player.UserId)
+end)
+onPrompt(world.castaway.Guide, function(player)
+	if Sim.guide(state, player.UserId) then
+		notify(player, "good", "They are holding on to you. Walk to the cottage")
+	end
+end)
 onPrompt(promptIn("Climb"), function(player, session)
 	if not session.sim.down then
 		teleport(player, world.tower.up)
@@ -253,13 +263,13 @@ function handlers.phase(data)
 		page.Transparency = if state.night >= index then 0 else 1
 		page.Read.Enabled = state.night >= index
 	end
-	effectEvent:FireAllClients("phase", data.phase, data.storm)
+	effectEvent:FireAllClients("phase", data.phase, data.storm, data.event)
 end
 
 function handlers.survived(data)
 	for player, session in sessions do
 		local profile = session.profile
-		local shells = Logic.nightReward(data.night, data.kills, data.won)
+		local shells = math.floor(Logic.nightReward(data.night, data.kills, data.won) * (data.bonus or 1))
 		profile.shells += shells
 		profile.best = math.max(profile.best, data.night)
 		if data.won then
@@ -273,6 +283,52 @@ function handlers.survived(data)
 		notify(player, "good", "Night " .. data.night .. " survived. +" .. shells .. " Shells")
 		sendProfile(player)
 	end
+end
+
+local function giveShells(amount, text)
+	for player, session in sessions do
+		session.profile.shells += amount
+		notify(player, "good", text .. " +" .. amount .. " Shells")
+		sendProfile(player)
+	end
+end
+
+local function tellAll(kind, text)
+	for player in sessions do
+		notify(player, kind, text)
+	end
+end
+
+function handlers.card(data)
+	tellAll("good", data.name .. ": " .. data.info)
+end
+
+function handlers.leak()
+	tellAll("bad", "The tank is leaking! Patch it at the generator")
+end
+
+function handlers.patched()
+	tellAll("good", "The leak is patched")
+end
+
+function handlers.castaway()
+	tellAll("warn", "Somebody is calling for help on the beach")
+end
+
+function handlers.castawaySaved()
+	giveShells(Config.CastawayReward.shells, "The castaway is safe and brought " .. Config.CastawayReward.scrap .. " scrap.")
+end
+
+function handlers.castawayLost()
+	tellAll("bad", "The calling on the beach has stopped")
+end
+
+function handlers.giantDown()
+	giveShells(Config.GiantReward.shells, "The Deep One sinks. +" .. Config.GiantReward.scrap .. " scrap,")
+end
+
+function handlers.arrived(data)
+	effectEvent:FireAllClients("arrived", data.kind)
 end
 
 function handlers.finished(data)
@@ -369,6 +425,10 @@ function actions.upgrade(player, _, key)
 			notify(player, if ok then "good" else "warn", message)
 		end
 	end
+end
+
+function actions.vote(player, _, choice)
+	Sim.vote(state, player.UserId, choice)
 end
 
 function actions.buyFlare(player)
@@ -528,6 +588,24 @@ local function publish()
 	run:SetAttribute("Kills", state.kills)
 	-- E also leaves the wheel, so the prompt must be off while somebody holds it
 	lampPrompt.Enabled = state.operator == nil
+	run:SetAttribute("Event", state.event)
+	run:SetAttribute("Leaking", state.leaking)
+	run:SetAttribute("BagBonus", state.mods.bag)
+	local cards = {}
+	for index, card in state.cards or {} do
+		cards[index] = card.key
+	end
+	run:SetAttribute("Cards", table.concat(cards, ","))
+	run:SetAttribute("Votes", if state.cards then table.concat(Sim.countVotes(state), ",") else "")
+	run:SetAttribute("CardTime", math.max(0, math.ceil(state.cardTime)))
+	patchPrompt.Enabled = state.leaking
+	leakSteam.Enabled = state.leaking
+	local castaway = state.castaway
+	run:SetAttribute("Castaway", if not castaway then "" elseif castaway.with then "guided" else "waiting")
+	run:SetAttribute("Guide", if castaway and castaway.with then castaway.with else 0)
+	world.castaway.Guide.Enabled = castaway ~= nil and castaway.with == nil
+	world.castaway.PointLight.Enabled = castaway ~= nil
+	world.castaway.CFrame = if castaway then CFrame.new(castaway.x, Island.height(castaway.x, castaway.z) + 2.5, castaway.z) else CFrame.new(0, -50, 0)
 	for key, level in state.upgrades do
 		run:SetAttribute("Upgrade_" .. key, level)
 	end
@@ -576,7 +654,12 @@ local function tick(dt)
 	drainEvents()
 	publish()
 	if next(sessions) ~= nil then
-		snapshotEvent:FireAllClients(Packet.write(state.yaw, state.creatures))
+		local visible = state.creatures
+		if state.castaway then
+			visible = table.clone(visible)
+			table.insert(visible, state.castaway)
+		end
+		snapshotEvent:FireAllClients(Packet.write(state.yaw, visible))
 	end
 end
 

@@ -23,14 +23,14 @@ end
 Sim.weight = weight
 
 function Sim.bagSize(player)
-	return Config.BagSize + (if player.class == "runner" then 1 else 0)
+	return Config.BagSize + player.mods.bag + (if player.class == "runner" then 1 else 0)
 end
 
 function Sim.speed(player)
 	if player.down or player.operating then
 		return 0
 	end
-	return Config.WalkSpeed + (if player.class == "runner" then 3 else 0) - weight(player) * Config.CarrySlow
+	return Config.WalkSpeed + player.mods.speed + (if player.class == "runner" then 3 else 0) - weight(player) * Config.CarrySlow
 end
 
 function Sim.tankSize(state)
@@ -42,7 +42,10 @@ function Sim.isStorm(night)
 end
 
 function Sim.drain(state)
-	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (state.night - 1))
+	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (state.night - 1)) * state.mods.drain
+	if state.leaking then
+		drain *= Config.LeakDrain
+	end
 	return if Sim.isStorm(state.night) then drain * Config.StormDrain else drain
 end
 
@@ -56,15 +59,106 @@ end
 
 function Sim.nightCount(night, players)
 	local total = (Config.BaseCount + Config.CountPerNight * night) * (1 + Config.CountPerPlayer * (players - 1))
+	if players == 1 then
+		total *= Config.SoloCount
+	end
 	return math.floor(if Sim.isStorm(night) then total * Config.StormCount else total)
 end
 
-local function resetPlayer(player)
+local function resetPlayer(state, player)
+	player.mods = state.mods
 	player.wood, player.oil, player.scrap = 0, 0, 0
 	player.flares = Config.StartFlares
 	player.hp, player.down, player.operating = Config.Health, false, false
 	player.battery, player.flash = 100, false
 	player.sinceHit, player.windLeft, player.windUsed = 99, nil, false
+end
+
+-- Tonight's surprise: fixed on some nights, otherwise one that has not come up yet
+local function chooseEvent(state)
+	local fixed = Config.FixedEvents[state.night]
+	if fixed then
+		state.usedEvents[fixed] = true
+		return fixed
+	end
+	local options, fresh = {}, {}
+	for key, info in Config.Events do
+		if info.random then
+			table.insert(options, key)
+			if not state.usedEvents[key] then
+				table.insert(fresh, key)
+			end
+		end
+	end
+	local pool = if #fresh > 0 then fresh else options
+	table.sort(pool)
+	local key = pool[math.min(#pool, 1 + math.floor(state.random() * #pool))]
+	state.usedEvents[key] = true
+	return key
+end
+
+function Sim.offerCards(state)
+	local pool, cards = table.clone(Config.Cards), {}
+	for _ = 1, 3 do
+		table.insert(cards, table.remove(pool, math.min(#pool, 1 + math.floor(state.random() * #pool))))
+	end
+	state.cards, state.votes, state.cardTime = cards, {}, Config.CardTime
+end
+
+function Sim.vote(state, id, choice)
+	if state.cards and state.players[id] and (choice == 1 or choice == 2 or choice == 3) then
+		state.votes[id] = choice
+		return true
+	end
+	return false
+end
+
+function Sim.takeCard(state, card)
+	if card.mod then
+		state.mods[card.mod] = if card.add then state.mods[card.mod] + card.add else state.mods[card.mod] * card.times
+	end
+	if card.mod2 then
+		state.mods[card.mod2] *= card.times2
+	end
+	if card.key == "scrap" then
+		state.scrap += 10
+	elseif card.key == "oil" then
+		state.fuel = math.min(Sim.tankSize(state), state.fuel + 50)
+	elseif card.key == "flares" then
+		for _, player in state.players do
+			player.flares = math.min(Config.MaxFlares, player.flares + 2)
+		end
+	end
+	event(state, "card", { name = card.name, info = card.info })
+end
+
+function Sim.countVotes(state)
+	local votes = { 0, 0, 0 }
+	for id, choice in state.votes do
+		if state.players[id] then
+			votes[choice] += 1
+		end
+	end
+	return votes
+end
+
+local function stepCards(state, dt)
+	if not state.cards then
+		return
+	end
+	state.cardTime -= dt
+	local votes = Sim.countVotes(state)
+	if state.cardTime > 0 and votes[1] + votes[2] + votes[3] < count(state.players) then
+		return
+	end
+	local most, tied = math.max(votes[1], votes[2], votes[3]), {}
+	for index = 1, 3 do
+		if votes[index] == most then
+			table.insert(tied, state.cards[index])
+		end
+	end
+	state.cards = nil
+	Sim.takeCard(state, tied[math.min(#tied, 1 + math.floor(state.random() * #tied))])
 end
 
 function Sim.new(random)
@@ -120,8 +214,12 @@ function Sim.reset(state)
 	state.yaw, state.aim = 0, nil
 	state.creatures, state.items, state.flares = {}, {}, {}
 	state.toSpawn, state.spawnIn, state.kills, state.nightKills = 0, 0, 0, 0
+	state.mods = { beam = 1, width = 0, speed = 0, bag = 0, armor = 1, drain = 1, battery = 1, crowd = 1, shells = 1 }
+	state.cards, state.votes, state.cardTime = nil, {}, 0
+	state.usedEvents, state.schedule, state.leaking, state.castaway = {}, {}, false, nil
+	state.event = chooseEvent(state)
 	for _, player in state.players do
-		resetPlayer(player)
+		resetPlayer(state, player)
 		event(state, "revived", { id = player.id })
 	end
 	Sim.spawnItems(state)
@@ -133,7 +231,7 @@ function Sim.addPlayer(state, id, class)
 		Sim.reset(state)
 	end
 	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1 }
-	resetPlayer(player)
+	resetPlayer(state, player)
 	state.players[id] = player
 	return player
 end
@@ -143,6 +241,10 @@ function Sim.removePlayer(state, id)
 		Sim.leaveLamp(state, id)
 	end
 	state.players[id] = nil
+	state.votes[id] = nil
+	if state.castaway and state.castaway.with == id then
+		state.castaway.with = nil
+	end
 end
 
 -- Actions ------------------------------------------------------------------
@@ -286,6 +388,25 @@ function Sim.goDown(state, id)
 	event(state, "down", { id = id, wind = player.windLeft ~= nil })
 end
 
+function Sim.patch(state, id)
+	local player = state.players[id]
+	if state.leaking and player and not player.down then
+		state.leaking = false
+		event(state, "patched", { id = id })
+		return true
+	end
+	return false
+end
+
+function Sim.guide(state, id)
+	local player = state.players[id]
+	if state.castaway and player and not player.down and not state.castaway.with then
+		state.castaway.with = id
+		return true
+	end
+	return false
+end
+
 -- Simulation ---------------------------------------------------------------
 local function hurtCreature(state, creature, amount)
 	creature.hp -= amount
@@ -294,31 +415,56 @@ local function hurtCreature(state, creature, amount)
 		state.kills += 1
 		state.nightKills += 1
 		event(state, "burned", { x = creature.x, z = creature.z, kind = creature.kind })
+		if Config.Creatures[creature.kind].boss then
+			state.scrap += Config.GiantReward.scrap
+			event(state, "giantDown")
+		end
 	end
 end
 
-local function spawnCreature(state)
-	local kind = 1
+local function spawnCreature(state, forced)
+	local tonight = Config.Events[state.event]
+	local kind = forced or tonight.only or 1
 	for index = #Config.Creatures, 2, -1 do
 		local option = Config.Creatures[index]
-		if state.night >= option.from and state.random() < option.share then
+		if not forced and not tonight.only and state.night >= option.from and state.random() < option.share then
 			kind = index
 			break
 		end
 	end
 	local info = Config.Creatures[kind]
 	local angle = state.random() * math.pi * 2
-	local x, z = Island.shore(angle, -5)
-	local hp = info.hp * (1 + Config.HealthGrowth * (state.night - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
+	if info.boss then
+		angle = math.rad(20 + 50 * state.random()) -- the beaches, where everybody sees it
+	elseif info.sings then
+		angle = math.rad(-25 + 140 * state.random())
+	end
+	local x, z = Island.shore(angle, if info.boss then -12 else -5)
+	local hp = info.hp * (if forced then 1 else tonight.hp or 1) * (1 + Config.HealthGrowth * (state.night - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
 	table.insert(state.creatures, { id = newId(state), kind = kind, x = x, z = z, hp = hp, maxHp = hp, cool = 0 })
 end
 
 local function startNight(state)
 	state.phase, state.time, state.darkFor, state.nightKills = "night", Config.NightLength, 0, 0
-	state.toSpawn = Sim.nightCount(state.night, math.max(1, count(state.players)))
+	local tonight = Config.Events[state.event]
+	state.toSpawn = math.max(1, math.floor(Sim.nightCount(state.night, math.max(1, count(state.players))) * (tonight.count or 1) * state.mods.crowd))
+	state.schedule, state.leaking, state.castaway = {}, false, nil
+	if state.event == "siren" then
+		for _, at in Config.SirenTimes do
+			table.insert(state.schedule, { at = at, kind = 4 })
+		end
+	elseif state.event == "giant" then
+		table.insert(state.schedule, { at = Config.GiantTime, kind = 6 })
+	elseif state.event == "castaway" then
+		table.insert(state.schedule, { at = Config.CastawayTime, castaway = true })
+	elseif state.event == "leak" then
+		for _, at in Config.LeakTimes do
+			table.insert(state.schedule, { at = at, leak = true })
+		end
+	end
 	state.spawnEvery = Config.NightLength * 0.75 / state.toSpawn
 	state.spawnIn = 2
-	event(state, "phase", { phase = "night", storm = Sim.isStorm(state.night) })
+	event(state, "phase", { phase = "night", storm = Sim.isStorm(state.night), event = state.event })
 end
 
 local function finish(state, won, reason)
@@ -327,6 +473,7 @@ local function finish(state, won, reason)
 		Sim.leaveLamp(state, state.operator)
 	end
 	state.creatures, state.toSpawn = {}, 0
+	state.schedule, state.leaking, state.castaway, state.cards = {}, false, nil, nil
 	event(state, "finished", {
 		won = won,
 		reason = reason,
@@ -336,11 +483,15 @@ local function finish(state, won, reason)
 end
 
 local function endNight(state)
-	event(state, "survived", { night = state.night, kills = state.nightKills, won = state.night >= Config.Nights })
+	event(state, "survived", { night = state.night, kills = state.nightKills, won = state.night >= Config.Nights, bonus = state.mods.shells })
 	for _, creature in state.creatures do
 		event(state, "burned", { x = creature.x, z = creature.z, kind = creature.kind })
 	end
 	state.creatures, state.toSpawn = {}, 0
+	if state.castaway then
+		event(state, "castawayLost")
+	end
+	state.schedule, state.leaking, state.castaway = {}, false, nil
 	for id, player in state.players do
 		if player.down then
 			Sim.revive(state, id)
@@ -352,6 +503,8 @@ local function endNight(state)
 	end
 	state.night += 1
 	state.phase, state.time = "day", Config.DayLength
+	state.event = chooseEvent(state)
+	Sim.offerCards(state)
 	Sim.spawnItems(state)
 	event(state, "phase", { phase = "day" })
 end
@@ -359,6 +512,11 @@ end
 local function stepBeam(state, dt)
 	if state.aim then
 		local speed = Config.BeamTurn + Config.WinchStep * state.upgrades.winch
+		for _, creature in state.creatures do
+			if creature.singing then
+				speed *= Config.SirenPull
+			end
+		end
 		local turn = angleDifference(state.aim, state.yaw)
 		state.yaw = (state.yaw + math.clamp(turn, -speed * dt, speed * dt)) % 360
 	else
@@ -373,13 +531,13 @@ local function inBeam(state, creature)
 	if distance < Config.BeamMinRange or distance > Config.BeamMaxRange then
 		return false
 	end
-	local half = Config.BeamHalfWidth + Config.LensWidth * state.upgrades.lens + math.deg(math.atan(1.5 / distance))
+	local half = Config.BeamHalfWidth + Config.LensWidth * state.upgrades.lens + state.mods.width + math.deg(math.atan(1.5 * Config.Creatures[creature.kind].scale / distance))
 	return math.abs(angleDifference(math.deg(math.atan2(dx, dz)), state.yaw)) <= half
 end
 Sim.inBeam = inBeam
 
-local function findTarget(state, creature, ground)
-	local best, bestDistance = nil, Config.Sight
+local function findTarget(state, creature)
+	local best, bestDistance = nil, if Config.Creatures[creature.kind].boss then Config.BossSight else Config.Sight
 	for _, player in state.players do
 		-- Players high up in the tower are out of reach
 		if not player.down and player.y < Island.height(player.x, player.z) + 14 then
@@ -400,7 +558,7 @@ local function stepCreature(state, creature, dt, lampLit)
 
 	if lampLit and inBeam(state, creature) then
 		local operator = state.operator and state.players[state.operator]
-		local damage = Config.BeamDamage * (1 + Config.LensDamage * state.upgrades.lens)
+		local damage = Config.BeamDamage * state.mods.beam * (1 + Config.LensDamage * state.upgrades.lens)
 		if operator and operator.class == "gunner" then
 			damage *= 1.25
 		end
@@ -423,13 +581,20 @@ local function stepCreature(state, creature, dt, lampLit)
 				local dot = if distance < 1 then 1 else (dx * player.lx + dz * player.lz) / distance
 				if dot > math.cos(math.rad(Config.FlashAngle)) then
 					creature.lit = true
-					speed *= Config.FlashSlow
+					if not info.boss then
+						speed *= Config.FlashSlow
+					end
 					hurtCreature(state, creature, Config.FlashDamage * dt)
 				end
 			end
 		end
 	end
 	if creature.dead then
+		return
+	end
+
+	if info.sings and Island.height(creature.x, creature.z) > 0.8 then
+		creature.singing, creature.hitting = true, true
 		return
 	end
 
@@ -449,7 +614,7 @@ local function stepCreature(state, creature, dt, lampLit)
 		if creature.cool <= 0 then
 			creature.cool = Config.HitTime
 			if player then
-				player.hp -= info.damage
+				player.hp -= info.damage * state.mods.armor
 				player.sinceHit = 0
 				event(state, "hit", { id = player.id, damage = info.damage })
 				if player.hp <= 0 then
@@ -473,6 +638,51 @@ local function stepCreature(state, creature, dt, lampLit)
 	creature.z += dz * step
 end
 
+local function stepSchedule(state)
+	for index = #state.schedule, 1, -1 do
+		local entry = state.schedule[index]
+		if state.time <= entry.at then
+			table.remove(state.schedule, index)
+			if entry.kind then
+				spawnCreature(state, entry.kind)
+				event(state, "arrived", { kind = entry.kind })
+			elseif entry.leak then
+				state.leaking = true
+				event(state, "leak")
+			else
+				local x, z = Island.shore(math.rad(15 + 70 * state.random()), 2.5)
+				state.castaway = { id = newId(state), kind = 7, x = x, z = z, hp = 1, maxHp = 1 }
+				event(state, "castaway")
+			end
+		end
+	end
+end
+
+-- The castaway walks behind whoever took their hand
+local function stepCastaway(state, dt)
+	local castaway = state.castaway
+	if not castaway then
+		return
+	end
+	local guide = castaway.with and state.players[castaway.with]
+	if not guide or guide.down then
+		castaway.with = nil
+		return
+	end
+	local dx, dz = guide.x - castaway.x, guide.z - castaway.z
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if distance > 5 then
+		local step = math.min(Config.Creatures[7].speed * dt, distance - 5)
+		castaway.x += dx / distance * step
+		castaway.z += dz / distance * step
+	end
+	if (castaway.x - Island.Door.x) ^ 2 + (castaway.z - Island.Door.z) ^ 2 < 14 ^ 2 then
+		state.castaway = nil
+		state.scrap += Config.CastawayReward.scrap
+		event(state, "castawaySaved", { by = guide.id })
+	end
+end
+
 function Sim.step(state, dt)
 	if next(state.players) == nil then
 		return
@@ -489,7 +699,7 @@ function Sim.step(state, dt)
 
 	for id, player in state.players do
 		if player.flash then
-			player.battery = math.max(0, player.battery - Config.BatteryDrain * dt)
+			player.battery = math.max(0, player.battery - Config.BatteryDrain * state.mods.battery * dt)
 			if player.battery == 0 then
 				player.flash = false
 			end
@@ -510,6 +720,7 @@ function Sim.step(state, dt)
 	end
 
 	if state.phase == "day" then
+		stepCards(state, dt)
 		if state.time <= 0 then
 			startNight(state)
 		end
@@ -518,6 +729,8 @@ function Sim.step(state, dt)
 		local lampLit = state.fuel > 0
 		state.darkFor = if lampLit then 0 else state.darkFor + dt
 
+		stepSchedule(state)
+		stepCastaway(state, dt)
 		state.spawnIn -= dt
 		if state.toSpawn > 0 and state.spawnIn <= 0 and #state.creatures < Config.MaxAlive then
 			state.spawnIn = state.spawnEvery

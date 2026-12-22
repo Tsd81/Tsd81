@@ -124,4 +124,87 @@ state.phase, state.time, state.fuel, state.toSpawn = "night", 80, 0, 0
 for _ = 1, 10 * Config.DarkLimit + 5 do Sim.step(state, 0.1) end
 check("too long in the dark ends the run", state.phase == "over")
 
+-- Special nights and dawn cards
+local function night(key)
+	Sim.reset(state)
+	state.event, state.night, state.time, state.fuel = key, 5, 0.05, 100
+	Sim.step(state, 0.1)
+	state.toSpawn, state.events = 0, {}
+end
+local function kinds()
+	local found = {}
+	for _, creature in state.creatures do found[creature.kind] = (found[creature.kind] or 0) + 1 end
+	return found
+end
+local function pass(seconds)
+	for _ = 1, seconds * 10 do
+		state.fuel, a.hp = 100, 100
+		Sim.step(state, 0.1)
+	end
+end
+a.x, a.z = Island.Lighthouse.x + 7, Island.Lighthouse.z
+a.y = Island.GalleryHeight
+night("giant")
+pass(16)
+check("the giant comes from the sea", kinds()[6] == 1)
+Sim.takeLamp(state, 1)
+local scrap = state.scrap
+for _ = 1, 400 do
+	local giant = state.creatures[1]
+	if giant then Sim.aim(state, 1, math.deg(math.atan2(giant.x - Island.Lighthouse.x, giant.z - Island.Lighthouse.z))) end
+	pass(0.1)
+end
+check("one keeper can burn the giant in 40 seconds", #state.creatures == 0 and state.scrap == scrap + Config.GiantReward.scrap)
+night("siren")
+state.fuel = 100
+Config.BeamDamage = 0
+pass(35)
+Sim.takeLamp(state, 1)
+local singing = 0
+for _, creature in state.creatures do if creature.singing then singing += 1 end end
+check("sirens stop at the waterline and sing", singing >= 2 and Island.height(state.creatures[1].x, state.creatures[1].z) < 4, singing)
+Config.BeamDamage = 70
+night("leak")
+pass(21)
+check("the tank leaks", state.leaking)
+local fast = Sim.drain(state)
+check("a leak burns fuel until patched", Sim.patch(state, 1) and Sim.drain(state) < fast and not Sim.patch(state, 1))
+night("castaway")
+pass(11)
+check("a castaway calls", state.castaway ~= nil and Island.height(state.castaway.x, state.castaway.z) > 1)
+check("take the hand once", Sim.guide(state, 1) and not Sim.guide(state, 1))
+scrap = state.scrap
+for _ = 1, 300 do
+	local dx, dz = Island.Door.x - a.x, Island.Door.z - a.z
+	if state.castaway then
+		if (state.castaway.x - a.x) ^ 2 + (state.castaway.z - a.z) ^ 2 > 64 then a.x, a.z = state.castaway.x, state.castaway.z
+		else
+			local d = math.max(1, math.sqrt(dx * dx + dz * dz))
+			a.x += dx / d * math.min(1, d)
+			a.z += dz / d * math.min(1, d)
+		end
+	end
+	pass(0.1)
+end
+check("the castaway is saved at the cottage", state.castaway == nil and state.scrap == scrap + Config.CastawayReward.scrap)
+Sim.reset(state)
+Sim.offerCards(state)
+check("three different cards", #state.cards == 3 and state.cards[1] ~= state.cards[2] and state.cards[2] ~= state.cards[3] and state.cards[1] ~= state.cards[3])
+state.cards[2] = Config.Cards[7]
+check("bad votes are refused", not Sim.vote(state, 1, 4) and not Sim.vote(state, 1, 1.5) and not Sim.vote(state, 1, {}) and not Sim.vote(state, 9, 1))
+Sim.vote(state, 1, 2)
+Sim.step(state, 0.1)
+check("the voted card works", state.cards == nil and Sim.bagSize(a) == Config.BagSize + 1)
+for _, card in Config.Cards do Sim.takeCard(state, card) end
+Sim.reset(state)
+check("cards end with the run", Sim.bagSize(a) == Config.BagSize and state.mods.crowd == 1)
+local seen = {}
+for number = 1, 10 do
+	seen[state.event] = (seen[state.event] or 0) + 1
+	check("event exists", Config.Events[state.event] ~= nil)
+	state.phase, state.time, state.toSpawn, state.fuel, state.creatures, state.schedule = "night", 0.05, 0, 100, {}, {}
+	Sim.step(state, 0.1)
+end
+check("nights do not repeat before all came up", seen.swarm and seen.fog and seen.leak and seen.siren and seen.shades and seen.giant == 2)
+
 H.finish()

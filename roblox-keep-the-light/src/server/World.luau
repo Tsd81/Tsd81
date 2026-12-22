@@ -297,6 +297,23 @@ local function buildGenerator(parent)
 	smoke.Drag = 0.6
 	smoke.Parent = top
 	prompt(hopper, "Load", "Load fuel", "Generator", 0.4, 12)
+	-- A second key, so patching a leak never mixes with loading fuel
+	local patch = prompt(hopper, "Patch", "Patch the leak", "Generator", Config.PatchTime, 12)
+	patch.KeyboardKeyCode = Enum.KeyCode.R
+	patch.GamepadKeyCode = Enum.KeyCode.ButtonY
+	patch.UIOffset = Vector2.new(0, -80)
+	patch.Enabled = false
+	local steam = Instance.new("ParticleEmitter")
+	steam.Name = "Leak"
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Size = NumberSequence.new(1, 5)
+	steam.Transparency = NumberSequence.new(0.4, 1)
+	steam.Lifetime = NumberRange.new(0.6, 1.2)
+	steam.Speed = NumberRange.new(10, 16)
+	steam.SpreadAngle = Vector2.new(25, 25)
+	steam.Rate = 40
+	steam.Enabled = false
+	steam.Parent = tank
 	-- Cable to the tower
 	local from = (frame * CFrame.new(-4.4, 3.4, -0.6)).Position
 	local to = Vector3.new(Island.Lighthouse.x + 8, Island.Lighthouse.h + 9, Island.Lighthouse.z + 5)
@@ -583,8 +600,13 @@ function World.build()
 	spawnPad.Duration = 0
 	spawnPad.Parent = folder
 
+	-- Follows the castaway around; the figure itself is drawn on the players' devices
+	local castaway = part(folder, Vector3.new(2, 5, 2), CFrame.new(0, -50, 0), M.SmoothPlastic, rgb(255, 255, 255), { Name = "Castaway", Transparency = 1, CanCollide = false })
+	light(castaway, rgb(255, 196, 120), 16, 1.6).Enabled = false
+	prompt(castaway, "Guide", "Take their hand", "Castaway", 0.5, 12).Enabled = false
+
 	folder.Parent = workspace
-	return { folder = folder, items = items, pages = pages, tower = lighthouse, hopper = generator.hopper, bench = cottage.bench, locker = cottage.locker, spawn = spawnPad }
+	return { castaway = castaway, folder = folder, items = items, pages = pages, tower = lighthouse, hopper = generator.hopper, bench = cottage.bench, locker = cottage.locker, spawn = spawnPad }
 end
 
 return World

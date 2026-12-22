@@ -5,6 +5,7 @@ local Island = {}
 Island.Seed = 41.7
 Island.Lighthouse = { x = -62, z = -52, h = 25, r = 26 }
 Island.Cottage = { x = 2, z = -14, h = 15, r = 21 }
+Island.Door = { x = 2, z = 3 } -- in front of the cottage
 Island.LampHeight = 25 + 66
 Island.GalleryHeight = 25 + 58
 Island.TowerRadius = 12

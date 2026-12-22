@@ -23,7 +23,8 @@ end
 
 local context = { run = runFolder, profile = nil, send = send }
 local beamTarget, beamYaw = 0, 0
-local hurt = 0
+local hurt, shake = 0, 0
+local camera = workspace.CurrentCamera
 
 -- News from the server ---------------------------------------------------------
 remotes:WaitForChild("Snapshot").OnClientEvent:Connect(function(data)
@@ -48,10 +49,14 @@ remotes:WaitForChild("Notice").OnClientEvent:Connect(function(kind, value)
 end)
 
 local effects = {}
-function effects.phase(phase, storm)
+function effects.phase(phase, storm, event)
 	if phase == "night" then
 		Interface.notify("bad", if storm then "A storm rolls in. They are coming in numbers" else "Night falls. Something is walking out of the sea")
 		Atmosphere.play("horn", 0.7)
+		local tonight = Config.Events[event]
+		if tonight and event ~= "calm" then
+			Interface.notify("warn", tonight.name .. ". " .. tonight.info)
+		end
 	else
 		Interface.notify("good", "Morning. The tide has left new things on the beach")
 	end
@@ -78,6 +83,20 @@ function effects.generatorHit()
 	Atmosphere.play("generator", 0.5)
 end
 function effects.fuelled() end
+function effects.arrived(kind)
+	if kind == 6 then
+		Interface.notify("bad", "THE SEA IS STANDING UP")
+		Atmosphere.play("creature", 1, 0.45)
+		shake = 1.2
+	elseif kind == 4 then
+		Interface.notify("warn", "A siren is singing at the waterline. The lamp grows heavy")
+	end
+end
+function Creatures.onStomp(x, z)
+	local distance = (camera.CFrame.Position - Vector3.new(x, 0, z)).Magnitude
+	shake = math.max(shake, math.clamp(1.1 - distance / 220, 0, 1))
+	Atmosphere.play("generator", math.clamp(1.1 - distance / 260, 0.1, 1), 0.6)
+end
 remotes:WaitForChild("Effect").OnClientEvent:Connect(function(name, ...)
 	if effects[name] then
 		effects[name](...)
@@ -87,7 +106,7 @@ end)
 -- State in one plain table -------------------------------------------------------
 local function readRun()
 	local run = {}
-	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0 } do
+	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
 		local value = runFolder:GetAttribute(key)
 		run[key] = if value == nil then default else value
 	end
@@ -142,6 +161,10 @@ end
 Interface.torchButton.Activated:Connect(toggleTorch)
 Interface.flareButton.Activated:Connect(throwFlare)
 Interface.leaveButton.Activated:Connect(leaveLamp)
+Interface.cardChosen = function(index)
+	send("vote", index)
+end
+local NUMBERS = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3 }
 
 UserInputService.InputBegan:Connect(function(input, handled)
 	if handled then
@@ -154,11 +177,12 @@ UserInputService.InputBegan:Connect(function(input, handled)
 		throwFlare()
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonB then
 		leaveLamp()
+	elseif NUMBERS[key] then
+		Interface.choose(NUMBERS[key])
 	end
 end)
 
 -- The lamp wheel: the camera moves up to the glass and looks along the light -------------
-local camera = workspace.CurrentCamera
 local aimYaw, aimPitch, sinceAim = 0, -16, 0
 local stick = Vector2.zero
 local LAMP = Vector3.new(Island.Lighthouse.x, Island.LampHeight, Island.Lighthouse.z)
@@ -200,6 +224,7 @@ end
 
 -- Every frame ------------------------------------------------------------------------------
 local hopper = island:FindFirstChild("Hopper", true)
+local castaway = island:FindFirstChild("Castaway", true)
 local bench = island:FindFirstChild("Workbench", true)
 
 RunService.RenderStepped:Connect(function(dt)
@@ -224,13 +249,21 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	Atmosphere.setBeam(beamYaw, run.Lit and run.Phase == "night", operating)
-	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera)
+	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night")
 	Creatures.update(dt, os.clock())
 
 	hurt = math.max(0, hurt - dt * 1.6)
+	-- The ground shakes under the giant
+	shake = math.max(0, shake - dt * 1.8)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.CameraOffset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * shake
+	end
+	run.Boss = Creatures.giant()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local position = if root then root.Position else camera.CFrame.Position
 	Interface.update(run, me, if operating then math.huge else Creatures.nearest(position), hurt)
 	Interface.fuelSign(hopper, not operating and (me.wood + me.oil > 0 or run.Fuel < 20), position)
+	Interface.castawaySign(castaway, run.Castaway == "waiting" or (run.Castaway == "guided" and run.Guide ~= player.UserId), position)
 	Interface.benchSign(bench, not operating and me.scrap > 0, position)
 end)
