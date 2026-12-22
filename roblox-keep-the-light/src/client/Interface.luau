@@ -94,6 +94,18 @@ Interface.leaveButton = make("TextButton", screen, {
 })
 round(Interface.leaveButton, 8)
 
+-- Above the gauges: the shop. While down: a way to stand up.
+Interface.shopButton = make("TextButton", screen, {
+	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 22, 1, -122), Size = UDim2.fromOffset(96, 40),
+	BackgroundColor3 = INK, BackgroundTransparency = 0.35, Font = PLAIN, TextColor3 = AMBER, TextSize = 14, Text = "Shop [B]",
+})
+round(Interface.shopButton, 8)
+Interface.breathButton = make("TextButton", screen, {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromOffset(280, 50), Visible = false,
+	BackgroundColor3 = AMBER, Font = BOLD, TextColor3 = INK, TextSize = 17, Text = "",
+})
+round(Interface.breathButton, 8)
+
 -- What makes tonight special
 local tonight = text(top, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(940, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
 
@@ -212,6 +224,39 @@ local function clearList()
 	end
 end
 
+local function itemByKey(key)
+	for _, items in { Config.Products, Config.Passes } do
+		for _, item in items do
+			if item.key == key then
+				return item
+			end
+		end
+	end
+	return nil
+end
+-- Text on the buy button, and whether it works
+local function price(item, context)
+	if item.id ~= 0 then
+		return (context.prices[item.key] or item.price) .. " Robux", true
+	elseif context.studio then
+		return "Test (free)", true
+	end
+	return "Soon", false
+end
+function Interface.sells(key, context)
+	local _, open = price(itemByKey(key), context)
+	return open or (context.profile ~= nil and (context.profile.stock[key] or 0) > 0)
+end
+function Interface.breathText(context)
+	local profile = context.profile
+	if profile and profile.stock.breath > 0 then
+		return "Use a Second Breath (" .. profile.stock.breath .. ")"
+	elseif profile and Interface.sells("breath", context) then
+		return "Stand up now: " .. price(itemByKey("breath"), context)
+	end
+	return nil
+end
+
 function Interface.draw(context)
 	if not opened then
 		return
@@ -229,7 +274,7 @@ function Interface.draw(context)
 				send("upgrade", upgrade.key)
 			end)
 		end
-		local flares = player:GetAttribute("flares") or 0
+		local flares = player:GetAttribute("carriedFlares") or 0
 		row(9, "Flare  " .. flares .. "/" .. Config.MaxFlares, "Burns everything near it for " .. Config.FlareTime .. " seconds", Config.FlareCost .. " scrap", scrap >= Config.FlareCost and flares < Config.MaxFlares, function()
 			send("buyFlare")
 		end)
@@ -245,13 +290,46 @@ function Interface.draw(context)
 		row(15, "Start over from day 1", "Only alone and by day. Erases the saved day " .. (profile.day or 1), "Restart", true, function()
 			send("restart")
 		end)
+		for index, color in Config.LampColors do
+			local owned, current = color.cost == 0 or profile.passes.colors or profile.owned["color_" .. color.key] == true, profile.color == color.key
+			row(7 + index, color.name, "The light burns in this colour while you aim it", if current then "Current" elseif owned then "Use" else color.cost .. " Shells", not current and (owned or profile.shells >= color.cost), function()
+				send("color", color.key)
+			end)
+		end
+	elseif opened == "shop" and profile then
+		heading.Text = "Shop"
+		subheading.Text = "Shells: " .. profile.shells .. "    The watch can be won without buying anything"
+		local lost = run:GetAttribute("LostDay") or 0
+		-- Supplies that are waiting to be used come first
+		for index, key in { "anchor", "crate", "breath" } do
+			local amount = profile.stock[key]
+			if amount > 0 then
+				local ready, info = true, "Use it while you are down"
+				if key == "anchor" then
+					ready, info = lost > 0, if lost > 0 then "Take the whole crew back to day " .. lost else "Waits for the morning after a lost night"
+				elseif key == "crate" then
+					info = "Fill the tank now, +" .. Config.CrateScrap .. " scrap. One a day"
+				else
+					ready = player:GetAttribute("down") == true
+				end
+				row(index, "Your " .. itemByKey(key).name .. "  x" .. amount, info, if ready then "Use" else "Saved", ready, function()
+					send("use", key)
+				end)
+			end
+		end
+		if profile.stock.flares > 0 then
+			row(4, "Your bought flares  x" .. profile.stock.flares, "Thrown after the ones you carry", "Saved", false)
+		end
 		for index, item in Config.Passes do
-			row(20 + index, item.name, item.info, if profile.supporter then "Owned" elseif item.id == 0 then "Soon" else item.price .. " Robux", item.id ~= 0 and not profile.supporter, function()
+			local label, open = price(item, context)
+			local owned = profile.passes[item.key] == true
+			row(10 + index, item.name, item.info, if owned then "Owned" else label, open and not owned, function()
 				send("buy", item.key)
 			end)
 		end
 		for index, item in Config.Products do
-			row(30 + index, item.name, item.info, if item.id == 0 then "Soon" else item.price .. " Robux", item.id ~= 0, function()
+			local label, open = price(item, context)
+			row(20 + index, item.name, item.info, label, open, function()
 				send("buy", item.key)
 			end)
 		end
@@ -321,7 +399,7 @@ function Interface.objective(run, me)
 		return "Keep the light on the giant until it falls"
 	elseif me.operating then
 		return "Turn the light. Hold it on them until they burn"
-	elseif carryingFuel and (used >= Config.BagSize + run.BagBonus - 1 or phase == "night") then
+	elseif carryingFuel and (used >= Config.BagSize + run.BagBonus + me.pocket - 1 or phase == "night") then
 		return "Load the fuel into the generator by the lighthouse"
 	elseif phase == "day" then
 		if fuel < tank * 0.85 then
@@ -360,7 +438,7 @@ function Interface.update(run, me, danger, hurt)
 	bossBar.Size = UDim2.fromScale(run.Boss or 0, 1)
 	setFuel(run.Fuel, run.Tank, if run.Fuel < 25 then RED else nil)
 	setBattery(me.battery, 100)
-	local size = Config.BagSize + run.BagBonus + (if me.class == "runner" then 1 else 0)
+	local size = Config.BagSize + run.BagBonus + me.pocket + (if me.class == "runner" then 1 else 0)
 	local used = me.wood * Config.Weight.wood + me.oil * Config.Weight.oil + me.scrap * Config.Weight.scrap
 	bag.Text = "Bag " .. used .. "/" .. size .. "   Wood " .. me.wood .. "  Oil " .. me.oil .. "  Scrap " .. me.scrap
 	Interface.torchButton.TextColor3 = if me.flash then AMBER else PAPER
@@ -368,6 +446,9 @@ function Interface.update(run, me, danger, hurt)
 	Interface.torchButton.Visible = not me.operating
 	Interface.flareButton.Visible = not me.operating
 	Interface.leaveButton.Visible = me.operating
+	Interface.shopButton.Visible = not me.operating
+	Interface.breathButton.Visible = run.Breath ~= nil and opened == nil
+	Interface.breathButton.Text = run.Breath or ""
 	alarm.Visible = run.Phase == "night" and run.DarkLeft > 0
 	alarm.Text = "THE LIGHT IS OUT   " .. run.DarkLeft
 	local fear = math.clamp((26 - danger) / 26, 0, 1) * 0.12

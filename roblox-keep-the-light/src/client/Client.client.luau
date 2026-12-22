@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Island = require(ReplicatedStorage.Shared:WaitForChild("Island"))
@@ -21,7 +22,7 @@ local function send(name, value)
 	actionEvent:FireServer(name, value)
 end
 
-local context = { run = runFolder, profile = nil, send = send }
+local context = { run = runFolder, profile = nil, send = send, prices = {}, studio = RunService:IsStudio() }
 local beamTarget, beamYaw = 0, 0
 local hurt, shake = 0, 0
 local camera = workspace.CurrentCamera
@@ -106,7 +107,7 @@ end)
 -- State in one plain table -------------------------------------------------------
 local function readRun()
 	local run = {}
-	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Chapter = 1, Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
+	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Chapter = 1, Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0, LostDay = 0, LampColor = "amber" } do
 		local value = runFolder:GetAttribute(key)
 		run[key] = if value == nil then default else value
 	end
@@ -114,14 +115,14 @@ local function readRun()
 end
 local function readMe(run)
 	local me = {}
-	for key, default in { wood = 0, oil = 0, scrap = 0, flares = 0, flash = false, down = false, class = "keeper", battery = 100 } do
+	for key, default in { wood = 0, oil = 0, scrap = 0, flares = 0, flash = false, down = false, class = "keeper", battery = 100, pocket = 0 } do
 		local value = player:GetAttribute(key)
 		me[key] = if value == nil then default else value
 	end
 	me.operating = run.Operator == player.UserId
 	return me
 end
-for _, key in { "Scrap", "Upgrade_lens", "Upgrade_tank", "Upgrade_winch" } do
+for _, key in { "Scrap", "Upgrade_lens", "Upgrade_tank", "Upgrade_winch", "LostDay" } do
 	runFolder:GetAttributeChangedSignal(key):Connect(function()
 		Interface.draw(context)
 	end)
@@ -129,6 +130,31 @@ end
 player:GetAttributeChangedSignal("flares"):Connect(function()
 	Interface.draw(context)
 end)
+runFolder:GetAttributeChangedSignal("LostDay"):Connect(function()
+	local day = runFolder:GetAttribute("LostDay")
+	if day > 0 and Interface.sells("anchor", context) then
+		Interface.notify("info", "Day " .. day .. " can be saved with an Anchor from the Shop, until dark")
+	end
+end)
+
+-- The real price for this player, which Roblox may change by country
+local function loadPrices(items, kind)
+	for _, item in items do
+		if item.id ~= 0 then
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(item.id, kind)
+				end)
+				if ok and info and info.PriceInRobux then
+					context.prices[item.key] = info.PriceInRobux
+					Interface.draw(context)
+				end
+			end)
+		end
+	end
+end
+loadPrices(Config.Passes, Enum.InfoType.GamePass)
+loadPrices(Config.Products, Enum.InfoType.Product)
 
 -- Prompts: nobody helps themselves up, and medics are faster ------------------------
 ProximityPromptService.PromptShown:Connect(function(item)
@@ -161,6 +187,20 @@ end
 Interface.torchButton.Activated:Connect(toggleTorch)
 Interface.flareButton.Activated:Connect(throwFlare)
 Interface.leaveButton.Activated:Connect(leaveLamp)
+local function toggleShop()
+	if Interface.isOpen() then
+		Interface.close()
+	elseif not operating then
+		Interface.open("shop", context)
+	end
+end
+Interface.shopButton.Activated:Connect(toggleShop)
+Interface.breathButton.Activated:Connect(function()
+	local profile = context.profile
+	if profile then
+		send(if profile.stock.breath > 0 then "use" else "buy", "breath")
+	end
+end)
 Interface.cardChosen = function(index)
 	send("vote", index)
 end
@@ -177,6 +217,8 @@ UserInputService.InputBegan:Connect(function(input, handled)
 		throwFlare()
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonB then
 		leaveLamp()
+	elseif key == Enum.KeyCode.B then
+		toggleShop()
 	elseif NUMBERS[key] then
 		Interface.choose(NUMBERS[key])
 	end
@@ -248,6 +290,7 @@ RunService.RenderStepped:Connect(function(dt)
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	end
 
+	Atmosphere.setColor(run.LampColor)
 	Atmosphere.setBeam(beamYaw, run.Lit and run.Phase == "night", operating)
 	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night", Config.Chapters[run.Chapter])
 	Creatures.update(dt, os.clock())
@@ -260,6 +303,7 @@ RunService.RenderStepped:Connect(function(dt)
 		humanoid.CameraOffset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * shake
 	end
 	run.Boss = Creatures.giant()
+	run.Breath = me.down and run.Phase == "night" and Interface.breathText(context) or nil
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local position = if root then root.Position else camera.CFrame.Position
 	Interface.update(run, me, if operating then math.huge else Creatures.nearest(position), hurt)

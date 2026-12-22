@@ -55,9 +55,10 @@ local function copy(value)
 	for k, v in value do result[k] = copy(v) end
 	return result
 end
+local owned = {}
 local Marketplace = {
 	PromptGamePassPurchaseFinished = H.signal(),
-	UserOwnsGamePassAsync = function() return false end,
+	UserOwnsGamePassAsync = function(_, _, id) return owned[id] == true end,
 	PromptProductPurchase = function(_, _, id) table.insert(prompted, id) end,
 	PromptGamePassPurchase = function(_, _, id) table.insert(prompted, id) end,
 }
@@ -82,7 +83,10 @@ local env = H.environment({
 	end, wait = function(seconds) return coroutine.yield(seconds) end },
 })
 local Config = env.require(RS.Shared.Config)
-Config.Products[1].id = 555
+local PRODUCT = {}
+for index, product in Config.Products do PRODUCT[product.key] = product end
+PRODUCT.shells200.id, PRODUCT.breath.id, PRODUCT.flares3.id = 555, 556, 557
+for index, pass in Config.Passes do pass.id = 700 + index end
 local script = H.place:GetService("ServerScriptService").Server.Main
 env.run(script)
 local mainLoop
@@ -201,6 +205,27 @@ check("buys a role with shells", ana:GetAttribute("class") == "stoker")
 action.fire(ana, "buy", "shells200")
 action.fire(ana, "buy", "shells1000")
 check("shop opens only finished products", #prompted == 1 and prompted[1] == 555)
+task.wait(1.1) -- a new second for the request limit
+local carried = ana:GetAttribute("carriedFlares")
+grant({ PlayerId = 11, ProductId = 557, PurchaseId = "p3" })
+step()
+check("bought flares are added", ana:GetAttribute("flares") == carried + 3 and database.player_11.data.stock.flares == 3)
+for _ = 0, carried do action.fire(ana, "flare") end
+step()
+check("carried flares go first", ana:GetAttribute("flares") == 2 and ana:GetAttribute("carriedFlares") == 0)
+-- A client can fake the event, so the pass is checked with Roblox
+Marketplace.PromptGamePassPurchaseFinished.fire(ana, 702, false)
+owned[702] = true
+Marketplace.PromptGamePassPurchaseFinished.fire(ana, 702, true)
+step()
+check("the backpack pass works at once", ana:GetAttribute("pocket") == 2)
+action.fire(ana, "color", "ice")
+step()
+owned[703] = true
+Marketplace.PromptGamePassPurchaseFinished.fire(ana, 703, true)
+action.fire(ana, "color", "ice")
+action.fire(ana, "color", { 1 })
+action.fire(ana, "use", "stock") action.fire(ana, "use", {}) action.fire(ana, "use", "anchor")
 
 -- Second player, going down and being helped
 local boris, body2, root2 = join(22, "Boris")
@@ -221,6 +246,20 @@ check("cannot help yourself", ana:GetAttribute("down") == true)
 trigger(root.Revive, boris)
 step()
 check("a friend helps up", ana:GetAttribute("down") == false and root:FindFirstChild("Revive") == nil)
+H.event(humanoid, "Died").fire()
+step()
+grant({ PlayerId = 11, ProductId = 556, PurchaseId = "p4" })
+step()
+check("a bought breath works at once", ana:GetAttribute("down") == false and database.player_11.data.stock.breath == 0)
+task.wait(1.1)
+moveTo(find("Console").CFrame.Position)
+trigger(find("TakeLamp"), ana)
+step()
+check("the light takes the keeper's colour", run:GetAttribute("LampColor") == "ice", run:GetAttribute("LampColor"))
+action.fire(ana, "leaveLamp")
+moveTo(roblox.Vector3.new(30, Island.height(30, 30) + 3, 30))
+step()
+check("and gives it back", run:GetAttribute("LampColor") == "amber")
 local snapshots, monsters = 0, 0
 sent = {}
 step(200)

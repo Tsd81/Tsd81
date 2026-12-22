@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MarketplaceService = game:GetService("MarketplaceService")
 local AnalyticsService = game:GetService("AnalyticsService")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Island = require(ReplicatedStorage.Shared.Island)
@@ -34,7 +35,7 @@ local randomSource = Random.new()
 local state = Sim.new(function()
 	return randomSource:NextNumber()
 end)
-local sessions = {} -- [player] = { profile, sim, supporter }
+local sessions = {} -- [player] = { profile, sim, passes }
 local itemModels = {}
 local GOLD = Color3.fromRGB(255, 188, 72)
 
@@ -73,7 +74,9 @@ local function sendProfile(player)
 			owned = profile.owned,
 			pages = profile.pages,
 			day = profile.run.day and profile.run.day.night,
-			supporter = session.supporter,
+			passes = session.passes,
+			stock = profile.stock,
+			color = profile.color,
 		})
 	end
 end
@@ -136,7 +139,7 @@ local function onCharacter(player, character)
 	torch.Angle = 62
 	torch.Range = 52
 	torch.Brightness = 4
-	torch.Color = if session.supporter then GOLD else Color3.fromRGB(255, 238, 208)
+	torch.Color = if session.passes.supporter then GOLD else Color3.fromRGB(255, 238, 208)
 	torch.Shadows = true
 	torch.Enabled = false
 	torch.Parent = root
@@ -255,8 +258,8 @@ end
 function handlers.phase(data)
 	if data.phase == "day" then
 		for player, session in sessions do
-			if session.supporter and state.night > 1 then
-				session.sim.flares = math.min(Config.MaxFlares, session.sim.flares + 1)
+			if session.passes.supporter and state.night > 1 and session.sim.flares < Config.MaxFlares then
+				session.sim.flares += 1
 			end
 		end
 	end
@@ -346,6 +349,28 @@ end
 
 function handlers.giantDown()
 	giveShells(Config.GiantReward.shells, "The Deep One sinks. +" .. Config.GiantReward.scrap .. " scrap,")
+end
+
+-- Supplies: say who used one and send the new count
+local function used(data, text)
+	for player, session in sessions do
+		if session.sim.id == data.id then
+			tellAll("good", player.DisplayName .. text)
+			sendProfile(player)
+		end
+	end
+end
+
+function handlers.breath(data)
+	used(data, " takes a Second Breath")
+end
+
+function handlers.crate(data)
+	used(data, " opened a Supply Crate: full tank, +" .. Config.CrateScrap .. " scrap")
+end
+
+function handlers.anchor(data)
+	used(data, " dropped an Anchor. The watch is back on day " .. state.night)
 end
 
 function handlers.arrived(data)
@@ -443,8 +468,23 @@ function actions.leaveLamp(player)
 	Sim.leaveLamp(state, player.UserId)
 end
 
-function actions.flare(player)
+function actions.flare(player, session)
+	local bought = session.profile.stock.flares
 	Sim.throwFlare(state, player.UserId)
+	if session.profile.stock.flares ~= bought then
+		sendProfile(player)
+	end
+end
+
+local supplies = { breath = Sim.breathe, crate = Sim.openCrate, anchor = Sim.dropAnchor }
+function actions.use(player, _, key)
+	local use = type(key) == "string" and supplies[key]
+	if use then
+		local ok, message = use(state, player.UserId)
+		if not ok and message then
+			notify(player, "warn", message)
+		end
+	end
 end
 
 function actions.upgrade(player, _, key)
@@ -498,17 +538,10 @@ function actions.class(player, session, key)
 	sendProfile(player)
 end
 
-function actions.buy(player, _, key)
-	for _, product in Config.Products do
-		if product.key == key and product.id ~= 0 then
-			MarketplaceService:PromptProductPurchase(player, product.id)
-		end
-	end
-	for _, pass in Config.Passes do
-		if pass.key == key and pass.id ~= 0 then
-			MarketplaceService:PromptGamePassPurchase(player, pass.id)
-		end
-	end
+function actions.color(player, session, key)
+	local ok, message = Logic.chooseColor(session.profile, key, session.passes.colors)
+	notify(player, if ok then "good" else "warn", message)
+	sendProfile(player)
 end
 
 actionEvent.OnServerEvent:Connect(function(player, name, value)
@@ -529,8 +562,25 @@ actionEvent.OnServerEvent:Connect(function(player, name, value)
 end)
 
 -- Purchases -------------------------------------------------------------------------
+local function bought(player, session, product)
+	Logic.give(session.profile, product)
+	notify(player, "good", "Thank you! " .. product.name .. " is yours")
+	-- Somebody who is down bought it to get up now
+	if product.give == "breath" then
+		Sim.breathe(state, player.UserId)
+	end
+	sendProfile(player)
+end
+
 MarketplaceService.ProcessReceipt = function(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	-- An item bought outside the game can arrive before the save has loaded
+	for _ = 1, 60 do
+		if not player or sessions[player] or player.Parent ~= Players then
+			break
+		end
+		task.wait(0.5)
+	end
 	local session = player and sessions[player]
 	local product = productById[receipt.ProductId]
 	if not session or not product then
@@ -538,12 +588,11 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	end
 	local profile = session.profile
 	if not table.find(profile.receipts, receipt.PurchaseId) then
-		profile.shells += product.shells
 		table.insert(profile.receipts, receipt.PurchaseId)
 		if #profile.receipts > 200 then
 			table.remove(profile.receipts, 1)
 		end
-		sendProfile(player)
+		bought(player, session, product)
 	end
 	-- Roblox asks again later when the save fails; the receipt list stops a double reward
 	if Profiles.save(player.UserId, profile, false) then
@@ -552,22 +601,71 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	return Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
-local function setSupporter(player, session)
-	session.supporter = true
-	local root = rootOf(player)
-	local torch = root and root:FindFirstChild("Torch")
-	if torch then
-		torch.Color = GOLD
+local function givePass(player, session, key)
+	session.passes[key] = true
+	if key == "supporter" then
+		local root = rootOf(player)
+		local torch = root and root:FindFirstChild("Torch")
+		if torch then
+			torch.Color = GOLD
+		end
+	elseif key == "backpack" then
+		session.sim.pocket = Config.BackpackSize
 	end
 	sendProfile(player)
 end
 
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
-	local session = sessions[player]
-	if bought and passById[id] and session then
-		setSupporter(player, session)
+local function checkPass(player, session, id)
+	local ok, owns = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+	end)
+	if ok and owns and sessions[player] == session then
+		givePass(player, session, passById[id].key)
+		return true
 	end
+	return false
+end
+
+-- The event only says when to look. Roblox itself is asked who owns the pass.
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, purchased)
+	local session = sessions[player]
+	if not purchased or not passById[id] or not session or session.checking then
+		return
+	end
+	session.checking = true
+	for try = 1, 5 do
+		if checkPass(player, session, id) then
+			notify(player, "good", "Thank you! " .. passById[id].name .. " is yours")
+			break
+		elseif try == 5 then
+			notify(player, "warn", "Roblox is still confirming your pass. Rejoin if it does not appear")
+		else
+			task.wait(try * 2)
+		end
+	end
+	session.checking = nil
 end)
+
+function actions.buy(player, session, key)
+	for _, product in Config.Products do
+		if product.key == key then
+			if product.id ~= 0 then
+				MarketplaceService:PromptProductPurchase(player, product.id)
+			elseif RunService:IsStudio() then
+				bought(player, session, product) -- a free test, only inside Studio
+			end
+		end
+	end
+	for _, pass in Config.Passes do
+		if pass.key == key and not session.passes[key] then
+			if pass.id ~= 0 then
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			elseif RunService:IsStudio() then
+				givePass(player, session, key)
+			end
+		end
+	end
+end
 
 -- Players ----------------------------------------------------------------------------
 local loading = {}
@@ -588,12 +686,12 @@ local function onPlayerAdded(player)
 		player:Kick("Your save could not be loaded. Please rejoin in a minute.")
 		return
 	end
-	local session = { profile = profile, supporter = false, windowStart = 0, requests = 0 }
+	local session = { profile = profile, passes = {}, windowStart = 0, requests = 0 }
 	-- The first keeper on the island brings their saved day
 	local lead = next(sessions) == nil
 	local saved = if lead then Logic.savedRun(profile) else nil
 	session.lead = lead
-	session.sim = Sim.addPlayer(state, player.UserId, profile.class, saved)
+	session.sim = Sim.addPlayer(state, player.UserId, profile.class, saved, profile.stock)
 	sessions[player] = session
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
@@ -607,14 +705,7 @@ local function onPlayerAdded(player)
 	end
 	funnel(player, 1)
 	for id in passById do
-		task.spawn(function()
-			local ok, owns = pcall(function()
-				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
-			end)
-			if ok and owns and sessions[player] == session then
-				setSupporter(player, session)
-			end
-		end)
+		task.spawn(checkPass, player, session, id)
 	end
 end
 
@@ -640,6 +731,8 @@ local function publish()
 	run:SetAttribute("Scrap", state.scrap)
 	run:SetAttribute("Operator", state.operator or 0)
 	run:SetAttribute("Kills", state.kills)
+	run:SetAttribute("LostDay", if state.lost then state.lost.night else 0)
+	local color = "amber"
 	-- E also leaves the wheel, so the prompt must be off while somebody holds it
 	lampPrompt.Enabled = state.operator == nil
 	run:SetAttribute("Event", state.event)
@@ -666,8 +759,13 @@ local function publish()
 	end
 	for player, session in sessions do
 		local sim = session.sim
-		for _, key in { "wood", "oil", "scrap", "flares", "flash", "down", "class" } do
+		for _, key in { "wood", "oil", "scrap", "flash", "down", "class", "pocket" } do
 			player:SetAttribute(key, sim[key])
+		end
+		player:SetAttribute("flares", sim.flares + sim.stock.flares)
+		player:SetAttribute("carriedFlares", sim.flares)
+		if sim.operating then
+			color = session.profile.color
 		end
 		player:SetAttribute("battery", math.floor(sim.battery))
 		local humanoid = humanoidOf(player)
@@ -682,6 +780,7 @@ local function publish()
 			torch.Enabled = sim.flash
 		end
 	end
+	run:SetAttribute("LampColor", color)
 end
 
 local function readCharacters()

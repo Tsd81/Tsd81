@@ -23,7 +23,7 @@ end
 Sim.weight = weight
 
 function Sim.bagSize(player)
-	return Config.BagSize + player.mods.bag + (if player.class == "runner" then 1 else 0)
+	return Config.BagSize + player.mods.bag + player.pocket + (if player.class == "runner" then 1 else 0)
 end
 
 function Sim.speed(player)
@@ -254,6 +254,7 @@ function Sim.reset(state, saved)
 	state.mods = { beam = 1, width = 0, speed = 0, bag = 0, armor = 1, drain = 1, battery = 1, crowd = 1, shells = 1 }
 	state.cards, state.votes, state.cardTime = nil, {}, 0
 	state.usedEvents, state.schedule, state.leaking, state.castaway = {}, {}, false, nil
+	state.lost, state.crateDay = nil, nil
 	if saved then
 		state.night, state.scrap = saved.night, saved.scrap
 		state.upgrades = table.clone(saved.upgrades)
@@ -266,6 +267,7 @@ function Sim.reset(state, saved)
 		state.fuel = math.max(Config.StartFuel, math.min(saved.fuel, Sim.tankSize(state)))
 	end
 	state.checkpoint = if saved and saved.checkpoint then saved.checkpoint else Sim.snapshot(state)
+	state.dawn = Sim.snapshot(state)
 	state.event = chooseEvent(state)
 	for _, player in state.players do
 		resetPlayer(state, player)
@@ -278,11 +280,12 @@ function Sim.reset(state, saved)
 	event(state, "phase", { phase = "day" })
 end
 
-function Sim.addPlayer(state, id, class, saved)
+-- stock: bought supplies. It is the table from the player's save, so using one is saved too.
+function Sim.addPlayer(state, id, class, saved, stock)
 	if next(state.players) == nil then
 		Sim.reset(state, saved)
 	end
-	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1 }
+	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1, pocket = 0, stock = stock or { flares = 0, breath = 0, crate = 0, anchor = 0 } }
 	resetPlayer(state, player)
 	state.players[id] = player
 	return player
@@ -380,10 +383,14 @@ end
 
 function Sim.throwFlare(state, id)
 	local player = state.players[id]
-	if not player or player.down or player.operating or player.flares < 1 then
+	if not player or player.down or player.operating or player.flares + player.stock.flares < 1 then
 		return false
 	end
-	player.flares -= 1
+	if player.flares > 0 then
+		player.flares -= 1
+	else
+		player.stock.flares -= 1
+	end
 	local x, z = player.x + player.lx * 16, player.z + player.lz * 16
 	table.insert(state.flares, { x = x, z = z, left = Config.FlareTime })
 	event(state, "flare", { x = x, z = z, id = id })
@@ -438,6 +445,53 @@ function Sim.goDown(state, id)
 		player.windUsed, player.windLeft = true, Config.SecondWind
 	end
 	event(state, "down", { id = id, wind = player.windLeft ~= nil })
+end
+
+-- Supplies: each one is taken only when it really does something
+function Sim.breathe(state, id)
+	local player = state.players[id]
+	if not player or not player.down or player.stock.breath < 1 then
+		return false, "Keep it for when you fall"
+	end
+	player.stock.breath -= 1
+	Sim.revive(state, id)
+	player.hp = Config.Health
+	event(state, "breath", { id = id })
+	return true
+end
+
+function Sim.openCrate(state, id)
+	local player = state.players[id]
+	if not player or player.stock.crate < 1 or player.down or (state.phase ~= "day" and state.phase ~= "night") then
+		return false, "You cannot open it now"
+	elseif state.crateDay == state.night then
+		return false, "The crew already opened a crate today"
+	elseif state.fuel >= Sim.tankSize(state) - 1 then
+		return false, "The tank is full. Keep the crate for later"
+	end
+	player.stock.crate -= 1
+	state.crateDay = state.night
+	state.fuel = Sim.tankSize(state)
+	state.scrap += Config.CrateScrap
+	event(state, "crate", { id = id })
+	return true
+end
+
+-- After a loss the crew wakes at the checkpoint. Until dark, an Anchor takes it back to the day it lost.
+function Sim.dropAnchor(state, id)
+	local player = state.players[id]
+	if not player or player.stock.anchor < 1 then
+		return false
+	elseif not state.lost or state.phase ~= "day" then
+		return false, "Use it on the morning after a lost night"
+	end
+	player.stock.anchor -= 1
+	local saved = state.lost
+	saved.checkpoint = state.checkpoint
+	Sim.reset(state, saved)
+	event(state, "anchor", { id = id })
+	event(state, "dawn")
+	return true
 end
 
 function Sim.patch(state, id)
@@ -503,6 +557,7 @@ end
 
 local function startNight(state)
 	state.phase, state.time, state.darkFor, state.nightKills = "night", Config.NightLength, 0, 0
+	state.lost = nil
 	local tonight = Config.Events[state.event]
 	state.toSpawn = math.max(1, math.floor(Sim.nightCount(state.night, math.max(1, count(state.players))) * (tonight.count or 1) * state.mods.crowd))
 	state.schedule, state.leaking, state.castaway = {}, false, nil
@@ -566,6 +621,7 @@ local function endNight(state)
 		state.checkpoint = Sim.snapshot(state)
 		event(state, "chapter", { number = Sim.chapter(state.night) })
 	end
+	state.dawn = Sim.snapshot(state)
 	event(state, "dawn")
 	Sim.offerCards(state)
 	Sim.spawnItems(state)
@@ -818,6 +874,12 @@ function Sim.step(state, dt)
 			end
 		end
 		if not standing then
+			-- Nobody is left to help: a saved Second Breath works by itself
+			for id in state.players do
+				standing = standing or Sim.breathe(state, id)
+			end
+		end
+		if not standing then
 			finish(state, false, "Every keeper fell")
 		elseif state.darkFor >= Config.DarkLimit then
 			finish(state, false, "The light went out")
@@ -826,7 +888,9 @@ function Sim.step(state, dt)
 		end
 	elseif state.time <= 0 then
 		local back = if state.phase == "won" then nil else state.checkpoint
+		local lost = if back and state.dawn.night > back.night then state.dawn else nil
 		Sim.reset(state, back)
+		state.lost = lost
 	end
 end
 

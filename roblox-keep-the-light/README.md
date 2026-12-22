@@ -59,9 +59,55 @@
 4. Копирай номера (Asset ID) на всеки.
 5. В `Config` намери `Config.Sounds` и сложи номера вместо 0 до името на звука.
 
-## Цени и баланс
+## Магазин с Robux
 
-Всичко е в `Config`. Артикулите са с номер 0 и показват „Soon“, докато не бъдат създадени в Creator Hub. Няма случайни платени предмети, затова няма и шансове за показване.
+Бутонът **Shop** (клавиш B) е долу вляво. Няма случайни предмети: играчът вижда точно какво купува. Всички 100 дни се минават и без покупки.
+
+**Passes** (купуват се веднъж, остават завинаги)
+
+| Име за Creator Hub | Цена | Какво дава | Иконка | Ред в Config |
+|---|---|---|---|---|
+| Supporter | 149 | 1 факла повече всяка сутрин и златен фенер | `store/items/supporter.png` | `supporter` |
+| Deep Backpack | 99 | носи с 2 повече | `store/items/backpack.png` | `backpack` |
+| Lamp Colours | 79 | всички цветове на лъча | `store/items/colors.png` | `colors` |
+
+**Developer Products** (купуват се колкото пъти искаш)
+
+| Име за Creator Hub | Цена | Какво дава | Иконка | Ред в Config |
+|---|---|---|---|---|
+| Flare Crate | 29 | 3 факли, пазят се, докато ги хвърлиш | `store/items/flares3.png` | `flares3` |
+| Second Breath | 25 | ставаш веднага с пълно здраве | `store/items/breath.png` | `breath` |
+| Supply Crate | 59 | пълен резервоар и 10 скрап за отбора, една на ден | `store/items/crate.png` | `crate` |
+| Anchor | 79 | след загуба връща отбора в деня, в който е загубил | `store/items/anchor.png` | `anchor` |
+| Handful of Shells | 49 | 200 черупки | `store/items/shells200.png` | `shells200` |
+| Chest of Shells | 199 | 1000 черупки | `store/items/shells1000.png` | `shells1000` |
+
+Неизползваните запаси остават в записа на играча. Цветовете на лъча се купуват и с черупки от шкафа.
+
+### Проба без пари
+
+Пусни играта в Studio и натисни **Shop**. Докато номерът на артикул е 0, в Studio бутонът пише „Test (free)“ и дава артикула безплатно. Извън Studio пише „Soon“ и не се продава.
+
+### Създаване в Creator Hub
+
+Първо играта трябва да е качена: [Roblox го изисква](https://create.roblox.com/docs/en-us/production/monetization/passes.md).
+
+1. Отвори [Creations](https://create.roblox.com/dashboard/creations) и избери играта.
+2. Вляво избери **Monetization**, после **Passes**, после **Create pass**.
+3. Качи иконката, сложи името и описанието, избери категория и натисни **Create pass**.
+4. Отвори готовия pass и в настройките за продажба включи продажбата и сложи цената. Документацията на Roblox не описва този екран точно, затова прати снимка, ако не го намираш.
+5. За другите шест артикула избери **Monetization**, после **Developer Products**, после **Create developer product**. Там цената е в същата форма. Накрая натисни **Save Changes**.
+6. За номера: посочи иконката на артикула, натисни **⋯** и избери **Copy Asset ID**.
+7. В Studio отвори `ReplicatedStorage > Shared > Config` и сложи номера вместо `id = 0` на реда със същото име.
+8. Качи играта отново.
+
+Цената в Creator Hub е истинската. Играта показва нея, а числото в `Config` е само за резерва.
+
+[Roblox дава](https://create.roblox.com/docs/monetize-experiences) 70% от продажбата на собствен pass на създателя. [Тегленето](https://create.roblox.com/docs/production/monetization/developer-exchange) е от 30 000 спечелени Robux (114 $).
+
+## Баланс
+
+Всичко е в `Config`.
 
 ## Страница в Roblox
 

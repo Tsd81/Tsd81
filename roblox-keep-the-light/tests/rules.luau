@@ -250,4 +250,66 @@ for _ = 1, 200 do
 end
 for _, card in Config.Cards do check("card limits hold", state.taken[card.key] <= (card.max or 1e9)) end
 
+-- Bought supplies
+local stock = { flares = 1, breath = 2, crate = 2, anchor = 1 }
+local shopState = Sim.new(random)
+local buyer = Sim.addPlayer(shopState, 1, "keeper", nil, stock)
+buyer.pocket = 2
+check("the backpack adds two", Sim.bagSize(buyer) == Config.BagSize + 2)
+check("no breath while standing", not Sim.breathe(shopState, 1) and stock.breath == 2)
+check("a crate fills the tank", Sim.openCrate(shopState, 1) and shopState.fuel == Sim.tankSize(shopState) and shopState.scrap == Config.CrateScrap)
+shopState.fuel = 10
+check("one crate a day", not Sim.openCrate(shopState, 1) and stock.crate == 1)
+shopState.night = 2
+shopState.fuel = Sim.tankSize(shopState)
+check("a crate is not wasted on a full tank", not Sim.openCrate(shopState, 1) and stock.crate == 1)
+check("no anchor without a loss", not Sim.dropAnchor(shopState, 1) and stock.anchor == 1)
+Sim.reset(shopState, { night = 27, fuel = 60, scrap = 9, upgrades = { lens = 2, tank = 1, winch = 0 }, taken = {}, checkpoint = { night = 21, fuel = 50, scrap = 1, upgrades = { lens = 1, tank = 0, winch = 0 }, taken = {} } })
+local function lose()
+	shopState.phase, shopState.fuel, shopState.darkFor, shopState.time, shopState.creatures = "night", 0, 99, 50, {}
+	Sim.step(shopState, 0.1)
+	shopState.time = 0.01
+	Sim.step(shopState, 0.1)
+end
+lose()
+check("a loss still goes back to day 21", shopState.night == 21 and shopState.lost.night == 27)
+check("the anchor returns to day 27", Sim.dropAnchor(shopState, 1) and shopState.night == 27 and shopState.scrap == 9 and shopState.upgrades.lens == 2 and shopState.checkpoint.night == 21 and stock.anchor == 0)
+stock.anchor = 1
+lose()
+check("a second loss can be anchored too", shopState.night == 21 and shopState.lost ~= nil)
+shopState.time = 0
+Sim.step(shopState, 0.1)
+check("until dark", shopState.phase == "night" and shopState.lost == nil and not Sim.dropAnchor(shopState, 1) and stock.anchor == 1)
+Sim.goDown(shopState, 1)
+Sim.breathe(shopState, 1)
+check("second breath", not buyer.down and buyer.hp == Config.Health and stock.breath == 1)
+buyer.windUsed = true
+Sim.goDown(shopState, 1)
+Sim.step(shopState, 0.1)
+check("the last breath saves the night by itself", shopState.phase == "night" and not buyer.down and stock.breath == 0)
+buyer.windUsed = true
+Sim.goDown(shopState, 1)
+Sim.step(shopState, 0.1)
+check("without one the night is lost", shopState.phase == "over")
+
+-- What is sold
+local keys = {}
+for _, items in { Config.Passes, Config.Products } do
+	for _, item in items do
+		check("item is complete: " .. item.key, not keys[item.key] and item.price >= 1 and #item.info <= 52 and #item.name <= 50, #item.info)
+		keys[item.key] = true
+	end
+end
+local wallet = Logic.repair({ shells = 500, stock = { breath = -3, flares = 0 / 0, crate = 2.5 } })
+check("broken supplies are cleaned", wallet.stock.breath == 0 and wallet.stock.flares == 0 and wallet.stock.crate == 2 and wallet.stock.anchor == 0)
+for _, product in Config.Products do
+	local before = wallet.shells + (wallet.stock[product.give] or 0)
+	Logic.give(wallet, product)
+	check("product gives what it says: " .. product.key, wallet.shells + (wallet.stock[product.give] or 0) == before + product.amount)
+end
+wallet.shells = 450
+check("a colour costs shells once", Logic.chooseColor(wallet, "ice") and wallet.shells == 50 and Logic.chooseColor(wallet, "amber") and Logic.chooseColor(wallet, "ice") and wallet.shells == 50)
+check("no colour without shells", not Logic.chooseColor(wallet, "crimson") and wallet.color == "ice")
+check("the pass opens every colour", Logic.chooseColor(wallet, "crimson", true) and wallet.shells == 50)
+
 H.finish()

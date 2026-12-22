@@ -70,7 +70,8 @@ local frame = H.signal()
 local promptShown = H.signal()
 local env = H.environment({
 	Players = { LocalPlayer = player },
-	RunService = { RenderStepped = frame },
+	RunService = { RenderStepped = frame, IsStudio = function() return false end },
+	MarketplaceService = { GetProductInfoAsync = function(_, id) return { PriceInRobux = id + 1 } end },
 	UserInputService = input,
 	ProximityPromptService = { PromptShown = promptShown },
 	TweenService = { Create = function() return { Play = function() end } end },
@@ -78,6 +79,8 @@ local env = H.environment({
 	TweenInfo = { new = function() return {} end },
 	task = { delay = function() end, wait = function() end, spawn = task.spawn },
 })
+local early = env.require(RS.Shared.Config)
+early.Products[2].id = 20 -- Second Breath is on sale, for 21 in this country
 env.run(place:GetService("StarterPlayer").StarterPlayerScripts.Client.Client)
 local Config = env.require(RS.Shared.Config)
 local Packet = env.require(RS.Shared.Packet)
@@ -102,12 +105,23 @@ draw()
 check("fuel objective", shows("Load the fuel into the generator"))
 check("bag", shows("Bag 5/5"))
 
-fire("Profile", { shells = 260, best = 3, wins = 0, class = "keeper", owned = { keeper = true }, pages = {}, supporter = false })
+fire("Profile", { shells = 260, best = 3, wins = 0, class = "keeper", owned = { keeper = true }, pages = {}, passes = {}, stock = { flares = 0, breath = 0, crate = 1, anchor = 1 }, color = "amber" })
 fire("Notice", "open", "bench")
 check("bench opens", shows("Shared scrap: 5") and shows("Clean Lens"))
 fire("Notice", "open", "locker")
 check("locker opens", shows("Shells: 260") and shows("Lampwright"))
+check("locker has the light colours", shows("Ice Light") and shows("400 Shells"))
+fire("Notice", "open", "shop")
+check("shop opens", shows("Second Breath") and shows("Deep Backpack"))
 check("unsold items say Soon", shows("Soon"))
+check("the price comes from Roblox", shows("21 Robux"))
+check("saved supplies are listed", shows("Your Anchor  x1") and shows("Waits for the morning"))
+state({ LostDay = 27 })
+H.event(run, "@LostDay").fire()
+check("a lost day can be brought back", shows("Day 27 can be saved") and shows("back to day 27"))
+state({ LostDay = 0, LampColor = "ice" })
+draw()
+Interface.close()
 fire("Notice", "page", Config.Journal[1])
 check("journal page opens", shows("The company promised"))
 fire("Notice", "warn", "Your bag is full")
@@ -139,6 +153,18 @@ check("alarm", shows("THE LIGHT IS OUT   31") and shows("The lamp is out!"))
 -- Keys and the lamp wheel
 local function last(name) return sent[#sent] and sent[#sent][1] == name end
 local function press(key) input.InputBegan.fire({ KeyCode = key }, false) end
+attributes.down = true
+draw()
+check("a fallen player can stand up", Interface.breathButton.Visible and shows("Stand up now: 21 Robux"))
+H.event(Interface.breathButton, "Activated").fire()
+check("and the button asks to buy", last("buy") and sent[#sent][2] == "breath")
+attributes.down = false
+draw()
+check("the button goes away", not Interface.breathButton.Visible)
+press(Enum.KeyCode.B)
+check("B opens the shop", Interface.isOpen())
+press(Enum.KeyCode.B)
+check("B closes the shop", not Interface.isOpen())
 press(Enum.KeyCode.F)
 check("F sends torch", last("flash") and sent[#sent][2] == true)
 press(Enum.KeyCode.G)

@@ -171,6 +171,26 @@ for index, distance in { 26, 58, 94, 134, 178 } do
 	chain[index] = { part = holder, spot = spot, distance = distance }
 end
 
+local colorNow
+function Atmosphere.setColor(key)
+	if key == colorNow then
+		return
+	end
+	colorNow = key
+	for _, option in Config.LampColors do
+		if option.key == key then
+			local color = rgb(option.color[1], option.color[2], option.color[3])
+			lampGlow.Color = color
+			for _, beam in shafts do
+				beam.Color = ColorSequence.new(color)
+			end
+			for _, link in chain do
+				link.spot.Color = color
+			end
+		end
+	end
+end
+
 function Atmosphere.setBeam(yaw, lit, operating)
 	local direction = Vector3.new(math.sin(math.rad(yaw)), 0, math.cos(math.rad(yaw)))
 	tip.Position = LAMP + direction * 215 + Vector3.new(0, -58, 0)

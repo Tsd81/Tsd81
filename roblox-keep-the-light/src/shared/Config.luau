@@ -173,15 +173,34 @@ Config.ShellNights = 10 -- the nightly reward stops growing after this night
 Config.ShellsForChapter = 100
 Config.ShellsForWin = 2000
 
--- Paste the IDs from Creator Hub > Monetization. While an ID is 0 the item shows "Soon".
+-- Colours of the light. Bought with Shells one by one, or all of them with the Lamp Colours pass.
+Config.LampColors = {
+	{ key = "amber", name = "Amber Light", cost = 0, color = { 255, 230, 186 } },
+	{ key = "ice", name = "Ice Light", cost = 400, color = { 168, 220, 255 } },
+	{ key = "emerald", name = "Emerald Light", cost = 400, color = { 150, 255, 184 } },
+	{ key = "violet", name = "Violet Light", cost = 600, color = { 206, 160, 255 } },
+	{ key = "crimson", name = "Crimson Light", cost = 800, color = { 255, 128, 112 } },
+}
+
+-- Paste the IDs from Creator Hub > Monetization. While an ID is 0 the item shows "Soon"
+-- (in Studio it says "Test" and is free). Set the same price in Creator Hub; players see the price Roblox reports.
 -- Nothing here is random: players always see exactly what they buy.
 Config.Passes = {
 	{ key = "supporter", id = 0, price = 149, name = "Supporter", info = "1 extra flare every dawn and a golden torch" },
+	{ key = "backpack", id = 0, price = 99, name = "Deep Backpack", info = "You carry 2 more, forever" },
+	{ key = "colors", id = 0, price = 79, name = "Lamp Colours", info = "Every colour of light. Pick one in the locker" },
 }
+-- give = what is added, amount = how many. Everything except Shells waits in the player's save until it is used.
 Config.Products = {
-	{ key = "shells200", id = 0, price = 49, name = "Handful of Shells", info = "200 Shells", shells = 200 },
-	{ key = "shells1000", id = 0, price = 199, name = "Chest of Shells", info = "1,000 Shells", shells = 1000 },
+	{ key = "flares3", id = 0, price = 29, name = "Flare Crate", info = "3 flares, kept until you throw them", give = "flares", amount = 3 },
+	{ key = "breath", id = 0, price = 25, name = "Second Breath", info = "Stand up at once, with full health", give = "breath", amount = 1 },
+	{ key = "crate", id = 0, price = 59, name = "Supply Crate", info = "Fills the tank and gives the crew 10 scrap", give = "crate", amount = 1 },
+	{ key = "anchor", id = 0, price = 79, name = "Anchor", info = "After a lost night, go back to that same day", give = "anchor", amount = 1 },
+	{ key = "shells200", id = 0, price = 49, name = "Handful of Shells", info = "200 Shells", give = "shells", amount = 200 },
+	{ key = "shells1000", id = 0, price = 199, name = "Chest of Shells", info = "1,000 Shells", give = "shells", amount = 1000 },
 }
+Config.BackpackSize = 2
+Config.CrateScrap = 10 -- a crew can open one Supply Crate a day
 
 -- Paste sound IDs after uploading the files from the sounds folder. 0 means silent.
 Config.Sounds = { waves = 0, wind = 0, rain = 0, thunder = 0, horn = 0, creature = 0, hit = 0, generator = 0 }

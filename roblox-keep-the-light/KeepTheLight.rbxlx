@@ -264,15 +264,34 @@ Config.ShellNights = 10 -- the nightly reward stops growing after this night
 Config.ShellsForChapter = 100
 Config.ShellsForWin = 2000
 
--- Paste the IDs from Creator Hub > Monetization. While an ID is 0 the item shows "Soon".
+-- Colours of the light. Bought with Shells one by one, or all of them with the Lamp Colours pass.
+Config.LampColors = {
+	{ key = "amber", name = "Amber Light", cost = 0, color = { 255, 230, 186 } },
+	{ key = "ice", name = "Ice Light", cost = 400, color = { 168, 220, 255 } },
+	{ key = "emerald", name = "Emerald Light", cost = 400, color = { 150, 255, 184 } },
+	{ key = "violet", name = "Violet Light", cost = 600, color = { 206, 160, 255 } },
+	{ key = "crimson", name = "Crimson Light", cost = 800, color = { 255, 128, 112 } },
+}
+
+-- Paste the IDs from Creator Hub > Monetization. While an ID is 0 the item shows "Soon"
+-- (in Studio it says "Test" and is free). Set the same price in Creator Hub; players see the price Roblox reports.
 -- Nothing here is random: players always see exactly what they buy.
 Config.Passes = {
 	{ key = "supporter", id = 0, price = 149, name = "Supporter", info = "1 extra flare every dawn and a golden torch" },
+	{ key = "backpack", id = 0, price = 99, name = "Deep Backpack", info = "You carry 2 more, forever" },
+	{ key = "colors", id = 0, price = 79, name = "Lamp Colours", info = "Every colour of light. Pick one in the locker" },
 }
+-- give = what is added, amount = how many. Everything except Shells waits in the player's save until it is used.
 Config.Products = {
-	{ key = "shells200", id = 0, price = 49, name = "Handful of Shells", info = "200 Shells", shells = 200 },
-	{ key = "shells1000", id = 0, price = 199, name = "Chest of Shells", info = "1,000 Shells", shells = 1000 },
+	{ key = "flares3", id = 0, price = 29, name = "Flare Crate", info = "3 flares, kept until you throw them", give = "flares", amount = 3 },
+	{ key = "breath", id = 0, price = 25, name = "Second Breath", info = "Stand up at once, with full health", give = "breath", amount = 1 },
+	{ key = "crate", id = 0, price = 59, name = "Supply Crate", info = "Fills the tank and gives the crew 10 scrap", give = "crate", amount = 1 },
+	{ key = "anchor", id = 0, price = 79, name = "Anchor", info = "After a lost night, go back to that same day", give = "anchor", amount = 1 },
+	{ key = "shells200", id = 0, price = 49, name = "Handful of Shells", info = "200 Shells", give = "shells", amount = 200 },
+	{ key = "shells1000", id = 0, price = 199, name = "Chest of Shells", info = "1,000 Shells", give = "shells", amount = 1000 },
 }
+Config.BackpackSize = 2
+Config.CrateScrap = 10 -- a crew can open one Supply Crate a day
 
 -- Paste sound IDs after uploading the files from the sounds folder. 0 means silent.
 Config.Sounds = { waves = 0, wind = 0, rain = 0, thunder = 0, horn = 0, creature = 0, hit = 0, generator = 0 }
@@ -457,6 +476,10 @@ return Island
 local Config = require(script.Parent.Config)
 local Logic = {}
 
+function Logic.newStock()
+	return { flares = 0, breath = 0, crate = 0, anchor = 0 }
+end
+
 function Logic.newProfile()
 	return {
 		version = 1,
@@ -468,6 +491,8 @@ function Logic.newProfile()
 		pages = {}, -- string keys, so the save stays a plain dictionary
 		receipts = {},
 		run = {}, -- the saved day: see Logic.savedRun
+		color = "amber", -- colour of the light while this player holds the wheel
+		stock = Logic.newStock(), -- bought supplies that have not been used yet
 	}
 end
 
@@ -480,6 +505,10 @@ function Logic.repair(data)
 		if type(data[key]) ~= type(value) then
 			data[key] = value
 		end
+	end
+	for key in Logic.newStock() do
+		local amount = data.stock[key]
+		data.stock[key] = if type(amount) == "number" and amount == amount then math.clamp(math.floor(amount), 0, 1e6) else 0
 	end
 	data.owned.keeper = true
 	if not Logic.findClass(data.class) or not data.owned[data.class] then
@@ -525,6 +554,34 @@ function Logic.findClass(key)
 		end
 	end
 	return nil
+end
+
+-- Adds what a product promises. One place for real purchases and Studio tests.
+function Logic.give(profile, product)
+	if product.give == "shells" then
+		profile.shells += product.amount
+	else
+		profile.stock[product.give] += product.amount
+	end
+end
+
+-- Buys the colour if needed and turns it on. allColors: the player has the pass.
+function Logic.chooseColor(profile, key, allColors)
+	for _, color in Config.LampColors do
+		if color.key == key then
+			local owned = "color_" .. key
+			if color.cost > 0 and not allColors and not profile.owned[owned] then
+				if profile.shells < color.cost then
+					return false, "Not enough Shells"
+				end
+				profile.shells -= color.cost
+				profile.owned[owned] = true
+			end
+			profile.color = key
+			return true, color.name .. " burns while you hold the wheel"
+		end
+	end
+	return false, "Unknown colour"
 end
 
 -- Buys the role if needed and puts it on. Returns success and a short message.
@@ -617,6 +674,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MarketplaceService = game:GetService("MarketplaceService")
 local AnalyticsService = game:GetService("AnalyticsService")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Island = require(ReplicatedStorage.Shared.Island)
@@ -647,7 +705,7 @@ local randomSource = Random.new()
 local state = Sim.new(function()
 	return randomSource:NextNumber()
 end)
-local sessions = {} -- [player] = { profile, sim, supporter }
+local sessions = {} -- [player] = { profile, sim, passes }
 local itemModels = {}
 local GOLD = Color3.fromRGB(255, 188, 72)
 
@@ -686,7 +744,9 @@ local function sendProfile(player)
 			owned = profile.owned,
 			pages = profile.pages,
 			day = profile.run.day and profile.run.day.night,
-			supporter = session.supporter,
+			passes = session.passes,
+			stock = profile.stock,
+			color = profile.color,
 		})
 	end
 end
@@ -749,7 +809,7 @@ local function onCharacter(player, character)
 	torch.Angle = 62
 	torch.Range = 52
 	torch.Brightness = 4
-	torch.Color = if session.supporter then GOLD else Color3.fromRGB(255, 238, 208)
+	torch.Color = if session.passes.supporter then GOLD else Color3.fromRGB(255, 238, 208)
 	torch.Shadows = true
 	torch.Enabled = false
 	torch.Parent = root
@@ -868,8 +928,8 @@ end
 function handlers.phase(data)
 	if data.phase == "day" then
 		for player, session in sessions do
-			if session.supporter and state.night > 1 then
-				session.sim.flares = math.min(Config.MaxFlares, session.sim.flares + 1)
+			if session.passes.supporter and state.night > 1 and session.sim.flares < Config.MaxFlares then
+				session.sim.flares += 1
 			end
 		end
 	end
@@ -959,6 +1019,28 @@ end
 
 function handlers.giantDown()
 	giveShells(Config.GiantReward.shells, "The Deep One sinks. +" .. Config.GiantReward.scrap .. " scrap,")
+end
+
+-- Supplies: say who used one and send the new count
+local function used(data, text)
+	for player, session in sessions do
+		if session.sim.id == data.id then
+			tellAll("good", player.DisplayName .. text)
+			sendProfile(player)
+		end
+	end
+end
+
+function handlers.breath(data)
+	used(data, " takes a Second Breath")
+end
+
+function handlers.crate(data)
+	used(data, " opened a Supply Crate: full tank, +" .. Config.CrateScrap .. " scrap")
+end
+
+function handlers.anchor(data)
+	used(data, " dropped an Anchor. The watch is back on day " .. state.night)
 end
 
 function handlers.arrived(data)
@@ -1056,8 +1138,23 @@ function actions.leaveLamp(player)
 	Sim.leaveLamp(state, player.UserId)
 end
 
-function actions.flare(player)
+function actions.flare(player, session)
+	local bought = session.profile.stock.flares
 	Sim.throwFlare(state, player.UserId)
+	if session.profile.stock.flares ~= bought then
+		sendProfile(player)
+	end
+end
+
+local supplies = { breath = Sim.breathe, crate = Sim.openCrate, anchor = Sim.dropAnchor }
+function actions.use(player, _, key)
+	local use = type(key) == "string" and supplies[key]
+	if use then
+		local ok, message = use(state, player.UserId)
+		if not ok and message then
+			notify(player, "warn", message)
+		end
+	end
 end
 
 function actions.upgrade(player, _, key)
@@ -1111,17 +1208,10 @@ function actions.class(player, session, key)
 	sendProfile(player)
 end
 
-function actions.buy(player, _, key)
-	for _, product in Config.Products do
-		if product.key == key and product.id ~= 0 then
-			MarketplaceService:PromptProductPurchase(player, product.id)
-		end
-	end
-	for _, pass in Config.Passes do
-		if pass.key == key and pass.id ~= 0 then
-			MarketplaceService:PromptGamePassPurchase(player, pass.id)
-		end
-	end
+function actions.color(player, session, key)
+	local ok, message = Logic.chooseColor(session.profile, key, session.passes.colors)
+	notify(player, if ok then "good" else "warn", message)
+	sendProfile(player)
 end
 
 actionEvent.OnServerEvent:Connect(function(player, name, value)
@@ -1142,8 +1232,25 @@ actionEvent.OnServerEvent:Connect(function(player, name, value)
 end)
 
 -- Purchases -------------------------------------------------------------------------
+local function bought(player, session, product)
+	Logic.give(session.profile, product)
+	notify(player, "good", "Thank you! " .. product.name .. " is yours")
+	-- Somebody who is down bought it to get up now
+	if product.give == "breath" then
+		Sim.breathe(state, player.UserId)
+	end
+	sendProfile(player)
+end
+
 MarketplaceService.ProcessReceipt = function(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	-- An item bought outside the game can arrive before the save has loaded
+	for _ = 1, 60 do
+		if not player or sessions[player] or player.Parent ~= Players then
+			break
+		end
+		task.wait(0.5)
+	end
 	local session = player and sessions[player]
 	local product = productById[receipt.ProductId]
 	if not session or not product then
@@ -1151,12 +1258,11 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	end
 	local profile = session.profile
 	if not table.find(profile.receipts, receipt.PurchaseId) then
-		profile.shells += product.shells
 		table.insert(profile.receipts, receipt.PurchaseId)
 		if #profile.receipts > 200 then
 			table.remove(profile.receipts, 1)
 		end
-		sendProfile(player)
+		bought(player, session, product)
 	end
 	-- Roblox asks again later when the save fails; the receipt list stops a double reward
 	if Profiles.save(player.UserId, profile, false) then
@@ -1165,22 +1271,71 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	return Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
-local function setSupporter(player, session)
-	session.supporter = true
-	local root = rootOf(player)
-	local torch = root and root:FindFirstChild("Torch")
-	if torch then
-		torch.Color = GOLD
+local function givePass(player, session, key)
+	session.passes[key] = true
+	if key == "supporter" then
+		local root = rootOf(player)
+		local torch = root and root:FindFirstChild("Torch")
+		if torch then
+			torch.Color = GOLD
+		end
+	elseif key == "backpack" then
+		session.sim.pocket = Config.BackpackSize
 	end
 	sendProfile(player)
 end
 
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
-	local session = sessions[player]
-	if bought and passById[id] and session then
-		setSupporter(player, session)
+local function checkPass(player, session, id)
+	local ok, owns = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+	end)
+	if ok and owns and sessions[player] == session then
+		givePass(player, session, passById[id].key)
+		return true
 	end
+	return false
+end
+
+-- The event only says when to look. Roblox itself is asked who owns the pass.
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, purchased)
+	local session = sessions[player]
+	if not purchased or not passById[id] or not session or session.checking then
+		return
+	end
+	session.checking = true
+	for try = 1, 5 do
+		if checkPass(player, session, id) then
+			notify(player, "good", "Thank you! " .. passById[id].name .. " is yours")
+			break
+		elseif try == 5 then
+			notify(player, "warn", "Roblox is still confirming your pass. Rejoin if it does not appear")
+		else
+			task.wait(try * 2)
+		end
+	end
+	session.checking = nil
 end)
+
+function actions.buy(player, session, key)
+	for _, product in Config.Products do
+		if product.key == key then
+			if product.id ~= 0 then
+				MarketplaceService:PromptProductPurchase(player, product.id)
+			elseif RunService:IsStudio() then
+				bought(player, session, product) -- a free test, only inside Studio
+			end
+		end
+	end
+	for _, pass in Config.Passes do
+		if pass.key == key and not session.passes[key] then
+			if pass.id ~= 0 then
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			elseif RunService:IsStudio() then
+				givePass(player, session, key)
+			end
+		end
+	end
+end
 
 -- Players ----------------------------------------------------------------------------
 local loading = {}
@@ -1201,12 +1356,12 @@ local function onPlayerAdded(player)
 		player:Kick("Your save could not be loaded. Please rejoin in a minute.")
 		return
 	end
-	local session = { profile = profile, supporter = false, windowStart = 0, requests = 0 }
+	local session = { profile = profile, passes = {}, windowStart = 0, requests = 0 }
 	-- The first keeper on the island brings their saved day
 	local lead = next(sessions) == nil
 	local saved = if lead then Logic.savedRun(profile) else nil
 	session.lead = lead
-	session.sim = Sim.addPlayer(state, player.UserId, profile.class, saved)
+	session.sim = Sim.addPlayer(state, player.UserId, profile.class, saved, profile.stock)
 	sessions[player] = session
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
@@ -1220,14 +1375,7 @@ local function onPlayerAdded(player)
 	end
 	funnel(player, 1)
 	for id in passById do
-		task.spawn(function()
-			local ok, owns = pcall(function()
-				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
-			end)
-			if ok and owns and sessions[player] == session then
-				setSupporter(player, session)
-			end
-		end)
+		task.spawn(checkPass, player, session, id)
 	end
 end
 
@@ -1253,6 +1401,8 @@ local function publish()
 	run:SetAttribute("Scrap", state.scrap)
 	run:SetAttribute("Operator", state.operator or 0)
 	run:SetAttribute("Kills", state.kills)
+	run:SetAttribute("LostDay", if state.lost then state.lost.night else 0)
+	local color = "amber"
 	-- E also leaves the wheel, so the prompt must be off while somebody holds it
 	lampPrompt.Enabled = state.operator == nil
 	run:SetAttribute("Event", state.event)
@@ -1279,8 +1429,13 @@ local function publish()
 	end
 	for player, session in sessions do
 		local sim = session.sim
-		for _, key in { "wood", "oil", "scrap", "flares", "flash", "down", "class" } do
+		for _, key in { "wood", "oil", "scrap", "flash", "down", "class", "pocket" } do
 			player:SetAttribute(key, sim[key])
+		end
+		player:SetAttribute("flares", sim.flares + sim.stock.flares)
+		player:SetAttribute("carriedFlares", sim.flares)
+		if sim.operating then
+			color = session.profile.color
 		end
 		player:SetAttribute("battery", math.floor(sim.battery))
 		local humanoid = humanoidOf(player)
@@ -1295,6 +1450,7 @@ local function publish()
 			torch.Enabled = sim.flash
 		end
 	end
+	run:SetAttribute("LampColor", color)
 end
 
 local function readCharacters()
@@ -1516,7 +1672,7 @@ end
 Sim.weight = weight
 
 function Sim.bagSize(player)
-	return Config.BagSize + player.mods.bag + (if player.class == "runner" then 1 else 0)
+	return Config.BagSize + player.mods.bag + player.pocket + (if player.class == "runner" then 1 else 0)
 end
 
 function Sim.speed(player)
@@ -1747,6 +1903,7 @@ function Sim.reset(state, saved)
 	state.mods = { beam = 1, width = 0, speed = 0, bag = 0, armor = 1, drain = 1, battery = 1, crowd = 1, shells = 1 }
 	state.cards, state.votes, state.cardTime = nil, {}, 0
 	state.usedEvents, state.schedule, state.leaking, state.castaway = {}, {}, false, nil
+	state.lost, state.crateDay = nil, nil
 	if saved then
 		state.night, state.scrap = saved.night, saved.scrap
 		state.upgrades = table.clone(saved.upgrades)
@@ -1759,6 +1916,7 @@ function Sim.reset(state, saved)
 		state.fuel = math.max(Config.StartFuel, math.min(saved.fuel, Sim.tankSize(state)))
 	end
 	state.checkpoint = if saved and saved.checkpoint then saved.checkpoint else Sim.snapshot(state)
+	state.dawn = Sim.snapshot(state)
 	state.event = chooseEvent(state)
 	for _, player in state.players do
 		resetPlayer(state, player)
@@ -1771,11 +1929,12 @@ function Sim.reset(state, saved)
 	event(state, "phase", { phase = "day" })
 end
 
-function Sim.addPlayer(state, id, class, saved)
+-- stock: bought supplies. It is the table from the player's save, so using one is saved too.
+function Sim.addPlayer(state, id, class, saved, stock)
 	if next(state.players) == nil then
 		Sim.reset(state, saved)
 	end
-	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1 }
+	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1, pocket = 0, stock = stock or { flares = 0, breath = 0, crate = 0, anchor = 0 } }
 	resetPlayer(state, player)
 	state.players[id] = player
 	return player
@@ -1873,10 +2032,14 @@ end
 
 function Sim.throwFlare(state, id)
 	local player = state.players[id]
-	if not player or player.down or player.operating or player.flares < 1 then
+	if not player or player.down or player.operating or player.flares + player.stock.flares < 1 then
 		return false
 	end
-	player.flares -= 1
+	if player.flares > 0 then
+		player.flares -= 1
+	else
+		player.stock.flares -= 1
+	end
 	local x, z = player.x + player.lx * 16, player.z + player.lz * 16
 	table.insert(state.flares, { x = x, z = z, left = Config.FlareTime })
 	event(state, "flare", { x = x, z = z, id = id })
@@ -1931,6 +2094,53 @@ function Sim.goDown(state, id)
 		player.windUsed, player.windLeft = true, Config.SecondWind
 	end
 	event(state, "down", { id = id, wind = player.windLeft ~= nil })
+end
+
+-- Supplies: each one is taken only when it really does something
+function Sim.breathe(state, id)
+	local player = state.players[id]
+	if not player or not player.down or player.stock.breath < 1 then
+		return false, "Keep it for when you fall"
+	end
+	player.stock.breath -= 1
+	Sim.revive(state, id)
+	player.hp = Config.Health
+	event(state, "breath", { id = id })
+	return true
+end
+
+function Sim.openCrate(state, id)
+	local player = state.players[id]
+	if not player or player.stock.crate < 1 or player.down or (state.phase ~= "day" and state.phase ~= "night") then
+		return false, "You cannot open it now"
+	elseif state.crateDay == state.night then
+		return false, "The crew already opened a crate today"
+	elseif state.fuel >= Sim.tankSize(state) - 1 then
+		return false, "The tank is full. Keep the crate for later"
+	end
+	player.stock.crate -= 1
+	state.crateDay = state.night
+	state.fuel = Sim.tankSize(state)
+	state.scrap += Config.CrateScrap
+	event(state, "crate", { id = id })
+	return true
+end
+
+-- After a loss the crew wakes at the checkpoint. Until dark, an Anchor takes it back to the day it lost.
+function Sim.dropAnchor(state, id)
+	local player = state.players[id]
+	if not player or player.stock.anchor < 1 then
+		return false
+	elseif not state.lost or state.phase ~= "day" then
+		return false, "Use it on the morning after a lost night"
+	end
+	player.stock.anchor -= 1
+	local saved = state.lost
+	saved.checkpoint = state.checkpoint
+	Sim.reset(state, saved)
+	event(state, "anchor", { id = id })
+	event(state, "dawn")
+	return true
 end
 
 function Sim.patch(state, id)
@@ -1996,6 +2206,7 @@ end
 
 local function startNight(state)
 	state.phase, state.time, state.darkFor, state.nightKills = "night", Config.NightLength, 0, 0
+	state.lost = nil
 	local tonight = Config.Events[state.event]
 	state.toSpawn = math.max(1, math.floor(Sim.nightCount(state.night, math.max(1, count(state.players))) * (tonight.count or 1) * state.mods.crowd))
 	state.schedule, state.leaking, state.castaway = {}, false, nil
@@ -2059,6 +2270,7 @@ local function endNight(state)
 		state.checkpoint = Sim.snapshot(state)
 		event(state, "chapter", { number = Sim.chapter(state.night) })
 	end
+	state.dawn = Sim.snapshot(state)
 	event(state, "dawn")
 	Sim.offerCards(state)
 	Sim.spawnItems(state)
@@ -2311,6 +2523,12 @@ function Sim.step(state, dt)
 			end
 		end
 		if not standing then
+			-- Nobody is left to help: a saved Second Breath works by itself
+			for id in state.players do
+				standing = standing or Sim.breathe(state, id)
+			end
+		end
+		if not standing then
 			finish(state, false, "Every keeper fell")
 		elseif state.darkFor >= Config.DarkLimit then
 			finish(state, false, "The light went out")
@@ -2319,7 +2537,9 @@ function Sim.step(state, dt)
 		end
 	elseif state.time <= 0 then
 		local back = if state.phase == "won" then nil else state.checkpoint
+		local lost = if back and state.dawn.night > back.night then state.dawn else nil
 		Sim.reset(state, back)
+		state.lost = lost
 	end
 end
 
@@ -3162,6 +3382,26 @@ for index, distance in { 26, 58, 94, 134, 178 } do
 	chain[index] = { part = holder, spot = spot, distance = distance }
 end
 
+local colorNow
+function Atmosphere.setColor(key)
+	if key == colorNow then
+		return
+	end
+	colorNow = key
+	for _, option in Config.LampColors do
+		if option.key == key then
+			local color = rgb(option.color[1], option.color[2], option.color[3])
+			lampGlow.Color = color
+			for _, beam in shafts do
+				beam.Color = ColorSequence.new(color)
+			end
+			for _, link in chain do
+				link.spot.Color = color
+			end
+		end
+	end
+end
+
 function Atmosphere.setBeam(yaw, lit, operating)
 	local direction = Vector3.new(math.sin(math.rad(yaw)), 0, math.cos(math.rad(yaw)))
 	tip.Position = LAMP + direction * 215 + Vector3.new(0, -58, 0)
@@ -3320,6 +3560,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Island = require(ReplicatedStorage.Shared:WaitForChild("Island"))
@@ -3337,7 +3578,7 @@ local function send(name, value)
 	actionEvent:FireServer(name, value)
 end
 
-local context = { run = runFolder, profile = nil, send = send }
+local context = { run = runFolder, profile = nil, send = send, prices = {}, studio = RunService:IsStudio() }
 local beamTarget, beamYaw = 0, 0
 local hurt, shake = 0, 0
 local camera = workspace.CurrentCamera
@@ -3422,7 +3663,7 @@ end)
 -- State in one plain table -------------------------------------------------------
 local function readRun()
 	local run = {}
-	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Chapter = 1, Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
+	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Chapter = 1, Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0, LostDay = 0, LampColor = "amber" } do
 		local value = runFolder:GetAttribute(key)
 		run[key] = if value == nil then default else value
 	end
@@ -3430,14 +3671,14 @@ local function readRun()
 end
 local function readMe(run)
 	local me = {}
-	for key, default in { wood = 0, oil = 0, scrap = 0, flares = 0, flash = false, down = false, class = "keeper", battery = 100 } do
+	for key, default in { wood = 0, oil = 0, scrap = 0, flares = 0, flash = false, down = false, class = "keeper", battery = 100, pocket = 0 } do
 		local value = player:GetAttribute(key)
 		me[key] = if value == nil then default else value
 	end
 	me.operating = run.Operator == player.UserId
 	return me
 end
-for _, key in { "Scrap", "Upgrade_lens", "Upgrade_tank", "Upgrade_winch" } do
+for _, key in { "Scrap", "Upgrade_lens", "Upgrade_tank", "Upgrade_winch", "LostDay" } do
 	runFolder:GetAttributeChangedSignal(key):Connect(function()
 		Interface.draw(context)
 	end)
@@ -3445,6 +3686,31 @@ end
 player:GetAttributeChangedSignal("flares"):Connect(function()
 	Interface.draw(context)
 end)
+runFolder:GetAttributeChangedSignal("LostDay"):Connect(function()
+	local day = runFolder:GetAttribute("LostDay")
+	if day > 0 and Interface.sells("anchor", context) then
+		Interface.notify("info", "Day " .. day .. " can be saved with an Anchor from the Shop, until dark")
+	end
+end)
+
+-- The real price for this player, which Roblox may change by country
+local function loadPrices(items, kind)
+	for _, item in items do
+		if item.id ~= 0 then
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(item.id, kind)
+				end)
+				if ok and info and info.PriceInRobux then
+					context.prices[item.key] = info.PriceInRobux
+					Interface.draw(context)
+				end
+			end)
+		end
+	end
+end
+loadPrices(Config.Passes, Enum.InfoType.GamePass)
+loadPrices(Config.Products, Enum.InfoType.Product)
 
 -- Prompts: nobody helps themselves up, and medics are faster ------------------------
 ProximityPromptService.PromptShown:Connect(function(item)
@@ -3477,6 +3743,20 @@ end
 Interface.torchButton.Activated:Connect(toggleTorch)
 Interface.flareButton.Activated:Connect(throwFlare)
 Interface.leaveButton.Activated:Connect(leaveLamp)
+local function toggleShop()
+	if Interface.isOpen() then
+		Interface.close()
+	elseif not operating then
+		Interface.open("shop", context)
+	end
+end
+Interface.shopButton.Activated:Connect(toggleShop)
+Interface.breathButton.Activated:Connect(function()
+	local profile = context.profile
+	if profile then
+		send(if profile.stock.breath > 0 then "use" else "buy", "breath")
+	end
+end)
 Interface.cardChosen = function(index)
 	send("vote", index)
 end
@@ -3493,6 +3773,8 @@ UserInputService.InputBegan:Connect(function(input, handled)
 		throwFlare()
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonB then
 		leaveLamp()
+	elseif key == Enum.KeyCode.B then
+		toggleShop()
 	elseif NUMBERS[key] then
 		Interface.choose(NUMBERS[key])
 	end
@@ -3564,6 +3846,7 @@ RunService.RenderStepped:Connect(function(dt)
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	end
 
+	Atmosphere.setColor(run.LampColor)
 	Atmosphere.setBeam(beamYaw, run.Lit and run.Phase == "night", operating)
 	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night", Config.Chapters[run.Chapter])
 	Creatures.update(dt, os.clock())
@@ -3576,6 +3859,7 @@ RunService.RenderStepped:Connect(function(dt)
 		humanoid.CameraOffset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * shake
 	end
 	run.Boss = Creatures.giant()
+	run.Breath = me.down and run.Phase == "night" and Interface.breathText(context) or nil
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local position = if root then root.Position else camera.CFrame.Position
 	Interface.update(run, me, if operating then math.huge else Creatures.nearest(position), hurt)
@@ -3966,6 +4250,18 @@ Interface.leaveButton = make("TextButton", screen, {
 })
 round(Interface.leaveButton, 8)
 
+-- Above the gauges: the shop. While down: a way to stand up.
+Interface.shopButton = make("TextButton", screen, {
+	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 22, 1, -122), Size = UDim2.fromOffset(96, 40),
+	BackgroundColor3 = INK, BackgroundTransparency = 0.35, Font = PLAIN, TextColor3 = AMBER, TextSize = 14, Text = "Shop [B]",
+})
+round(Interface.shopButton, 8)
+Interface.breathButton = make("TextButton", screen, {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromOffset(280, 50), Visible = false,
+	BackgroundColor3 = AMBER, Font = BOLD, TextColor3 = INK, TextSize = 17, Text = "",
+})
+round(Interface.breathButton, 8)
+
 -- What makes tonight special
 local tonight = text(top, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(940, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
 
@@ -4084,6 +4380,39 @@ local function clearList()
 	end
 end
 
+local function itemByKey(key)
+	for _, items in { Config.Products, Config.Passes } do
+		for _, item in items do
+			if item.key == key then
+				return item
+			end
+		end
+	end
+	return nil
+end
+-- Text on the buy button, and whether it works
+local function price(item, context)
+	if item.id ~= 0 then
+		return (context.prices[item.key] or item.price) .. " Robux", true
+	elseif context.studio then
+		return "Test (free)", true
+	end
+	return "Soon", false
+end
+function Interface.sells(key, context)
+	local _, open = price(itemByKey(key), context)
+	return open or (context.profile ~= nil and (context.profile.stock[key] or 0) > 0)
+end
+function Interface.breathText(context)
+	local profile = context.profile
+	if profile and profile.stock.breath > 0 then
+		return "Use a Second Breath (" .. profile.stock.breath .. ")"
+	elseif profile and Interface.sells("breath", context) then
+		return "Stand up now: " .. price(itemByKey("breath"), context)
+	end
+	return nil
+end
+
 function Interface.draw(context)
 	if not opened then
 		return
@@ -4101,7 +4430,7 @@ function Interface.draw(context)
 				send("upgrade", upgrade.key)
 			end)
 		end
-		local flares = player:GetAttribute("flares") or 0
+		local flares = player:GetAttribute("carriedFlares") or 0
 		row(9, "Flare  " .. flares .. "/" .. Config.MaxFlares, "Burns everything near it for " .. Config.FlareTime .. " seconds", Config.FlareCost .. " scrap", scrap >= Config.FlareCost and flares < Config.MaxFlares, function()
 			send("buyFlare")
 		end)
@@ -4117,13 +4446,46 @@ function Interface.draw(context)
 		row(15, "Start over from day 1", "Only alone and by day. Erases the saved day " .. (profile.day or 1), "Restart", true, function()
 			send("restart")
 		end)
+		for index, color in Config.LampColors do
+			local owned, current = color.cost == 0 or profile.passes.colors or profile.owned["color_" .. color.key] == true, profile.color == color.key
+			row(7 + index, color.name, "The light burns in this colour while you aim it", if current then "Current" elseif owned then "Use" else color.cost .. " Shells", not current and (owned or profile.shells >= color.cost), function()
+				send("color", color.key)
+			end)
+		end
+	elseif opened == "shop" and profile then
+		heading.Text = "Shop"
+		subheading.Text = "Shells: " .. profile.shells .. "    The watch can be won without buying anything"
+		local lost = run:GetAttribute("LostDay") or 0
+		-- Supplies that are waiting to be used come first
+		for index, key in { "anchor", "crate", "breath" } do
+			local amount = profile.stock[key]
+			if amount > 0 then
+				local ready, info = true, "Use it while you are down"
+				if key == "anchor" then
+					ready, info = lost > 0, if lost > 0 then "Take the whole crew back to day " .. lost else "Waits for the morning after a lost night"
+				elseif key == "crate" then
+					info = "Fill the tank now, +" .. Config.CrateScrap .. " scrap. One a day"
+				else
+					ready = player:GetAttribute("down") == true
+				end
+				row(index, "Your " .. itemByKey(key).name .. "  x" .. amount, info, if ready then "Use" else "Saved", ready, function()
+					send("use", key)
+				end)
+			end
+		end
+		if profile.stock.flares > 0 then
+			row(4, "Your bought flares  x" .. profile.stock.flares, "Thrown after the ones you carry", "Saved", false)
+		end
 		for index, item in Config.Passes do
-			row(20 + index, item.name, item.info, if profile.supporter then "Owned" elseif item.id == 0 then "Soon" else item.price .. " Robux", item.id ~= 0 and not profile.supporter, function()
+			local label, open = price(item, context)
+			local owned = profile.passes[item.key] == true
+			row(10 + index, item.name, item.info, if owned then "Owned" else label, open and not owned, function()
 				send("buy", item.key)
 			end)
 		end
 		for index, item in Config.Products do
-			row(30 + index, item.name, item.info, if item.id == 0 then "Soon" else item.price .. " Robux", item.id ~= 0, function()
+			local label, open = price(item, context)
+			row(20 + index, item.name, item.info, label, open, function()
 				send("buy", item.key)
 			end)
 		end
@@ -4193,7 +4555,7 @@ function Interface.objective(run, me)
 		return "Keep the light on the giant until it falls"
 	elseif me.operating then
 		return "Turn the light. Hold it on them until they burn"
-	elseif carryingFuel and (used >= Config.BagSize + run.BagBonus - 1 or phase == "night") then
+	elseif carryingFuel and (used >= Config.BagSize + run.BagBonus + me.pocket - 1 or phase == "night") then
 		return "Load the fuel into the generator by the lighthouse"
 	elseif phase == "day" then
 		if fuel < tank * 0.85 then
@@ -4232,7 +4594,7 @@ function Interface.update(run, me, danger, hurt)
 	bossBar.Size = UDim2.fromScale(run.Boss or 0, 1)
 	setFuel(run.Fuel, run.Tank, if run.Fuel < 25 then RED else nil)
 	setBattery(me.battery, 100)
-	local size = Config.BagSize + run.BagBonus + (if me.class == "runner" then 1 else 0)
+	local size = Config.BagSize + run.BagBonus + me.pocket + (if me.class == "runner" then 1 else 0)
 	local used = me.wood * Config.Weight.wood + me.oil * Config.Weight.oil + me.scrap * Config.Weight.scrap
 	bag.Text = "Bag " .. used .. "/" .. size .. "   Wood " .. me.wood .. "  Oil " .. me.oil .. "  Scrap " .. me.scrap
 	Interface.torchButton.TextColor3 = if me.flash then AMBER else PAPER
@@ -4240,6 +4602,9 @@ function Interface.update(run, me, danger, hurt)
 	Interface.torchButton.Visible = not me.operating
 	Interface.flareButton.Visible = not me.operating
 	Interface.leaveButton.Visible = me.operating
+	Interface.shopButton.Visible = not me.operating
+	Interface.breathButton.Visible = run.Breath ~= nil and opened == nil
+	Interface.breathButton.Text = run.Breath or ""
 	alarm.Visible = run.Phase == "night" and run.DarkLeft > 0
 	alarm.Text = "THE LIGHT IS OUT   " .. run.DarkLeft
 	local fear = math.clamp((26 - danger) / 26, 0, 1) * 0.12

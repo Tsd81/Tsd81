@@ -2,6 +2,10 @@
 local Config = require(script.Parent.Config)
 local Logic = {}
 
+function Logic.newStock()
+	return { flares = 0, breath = 0, crate = 0, anchor = 0 }
+end
+
 function Logic.newProfile()
 	return {
 		version = 1,
@@ -13,6 +17,8 @@ function Logic.newProfile()
 		pages = {}, -- string keys, so the save stays a plain dictionary
 		receipts = {},
 		run = {}, -- the saved day: see Logic.savedRun
+		color = "amber", -- colour of the light while this player holds the wheel
+		stock = Logic.newStock(), -- bought supplies that have not been used yet
 	}
 end
 
@@ -25,6 +31,10 @@ function Logic.repair(data)
 		if type(data[key]) ~= type(value) then
 			data[key] = value
 		end
+	end
+	for key in Logic.newStock() do
+		local amount = data.stock[key]
+		data.stock[key] = if type(amount) == "number" and amount == amount then math.clamp(math.floor(amount), 0, 1e6) else 0
 	end
 	data.owned.keeper = true
 	if not Logic.findClass(data.class) or not data.owned[data.class] then
@@ -70,6 +80,34 @@ function Logic.findClass(key)
 		end
 	end
 	return nil
+end
+
+-- Adds what a product promises. One place for real purchases and Studio tests.
+function Logic.give(profile, product)
+	if product.give == "shells" then
+		profile.shells += product.amount
+	else
+		profile.stock[product.give] += product.amount
+	end
+end
+
+-- Buys the colour if needed and turns it on. allColors: the player has the pass.
+function Logic.chooseColor(profile, key, allColors)
+	for _, color in Config.LampColors do
+		if color.key == key then
+			local owned = "color_" .. key
+			if color.cost > 0 and not allColors and not profile.owned[owned] then
+				if profile.shells < color.cost then
+					return false, "Not enough Shells"
+				end
+				profile.shells -= color.cost
+				profile.owned[owned] = true
+			end
+			profile.color = key
+			return true, color.name .. " burns while you hold the wheel"
+		end
+	end
+	return false, "Unknown colour"
 end
 
 -- Buys the role if needed and puts it on. Returns success and a short message.
