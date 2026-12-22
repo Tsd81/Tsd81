@@ -72,6 +72,7 @@ local function sendProfile(player)
 			class = profile.class,
 			owned = profile.owned,
 			pages = profile.pages,
+			day = profile.run.day and profile.run.day.night,
 			supporter = session.supporter,
 		})
 	end
@@ -299,6 +300,26 @@ local function tellAll(kind, text)
 	end
 end
 
+-- Everybody who saw this dawn can continue from here, alone or with others
+local function saveRun(day, checkpoint)
+	for player, session in sessions do
+		local run = session.profile.run
+		-- Helping a crew on an earlier day never takes away a later save
+		if not run.day or (tonumber(run.day.night) or 0) <= day.night or session.lead then
+			run.day, run.checkpoint = table.clone(day), table.clone(checkpoint)
+		end
+		sendProfile(player)
+	end
+end
+
+function handlers.dawn()
+	saveRun(Sim.snapshot(state), state.checkpoint)
+end
+
+function handlers.chapter(data)
+	giveShells(Config.ShellsForChapter, "Chapter " .. data.number .. ": " .. Config.Chapters[data.number].name .. ". Checkpoint saved.")
+end
+
 function handlers.card(data)
 	tellAll("good", data.name .. ": " .. data.info)
 end
@@ -332,6 +353,14 @@ function handlers.arrived(data)
 end
 
 function handlers.finished(data)
+	for _, session in sessions do
+		local run = session.profile.run
+		if data.won then
+			session.profile.run = {}
+		elseif session.lead then
+			run.day, run.checkpoint = table.clone(state.checkpoint), table.clone(state.checkpoint)
+		end
+	end
 	effectEvent:FireAllClients("finished", data)
 end
 
@@ -424,6 +453,24 @@ function actions.upgrade(player, _, key)
 		if message then
 			notify(player, if ok then "good" else "warn", message)
 		end
+	end
+end
+
+function actions.restart(player, session)
+	local crew = 0
+	for _ in sessions do
+		crew += 1
+	end
+	if crew > 1 or state.phase ~= "day" then
+		notify(player, "warn", "Only a lone keeper can start over, and only by day")
+	elseif os.clock() - (session.restartAsked or -99) > 6 then
+		session.restartAsked = os.clock()
+		notify(player, "warn", "This erases day " .. state.night .. ". Press again to start from day 1")
+	else
+		session.restartAsked = nil
+		session.profile.run, session.lead = {}, true
+		Sim.reset(state)
+		notify(player, "good", "A new watch begins")
 	end
 end
 
@@ -542,7 +589,11 @@ local function onPlayerAdded(player)
 		return
 	end
 	local session = { profile = profile, supporter = false, windowStart = 0, requests = 0 }
-	session.sim = Sim.addPlayer(state, player.UserId, profile.class)
+	-- The first keeper on the island brings their saved day
+	local lead = next(sessions) == nil
+	local saved = if lead then Logic.savedRun(profile) else nil
+	session.lead = lead
+	session.sim = Sim.addPlayer(state, player.UserId, profile.class, saved)
 	sessions[player] = session
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
@@ -551,6 +602,9 @@ local function onPlayerAdded(player)
 		task.spawn(onCharacter, player, player.Character)
 	end
 	sendProfile(player)
+	if saved and saved.night > 1 then
+		notify(player, "good", "Welcome back. The watch continues on day " .. saved.night)
+	end
 	funnel(player, 1)
 	for id in passById do
 		task.spawn(function()
@@ -589,6 +643,7 @@ local function publish()
 	-- E also leaves the wheel, so the prompt must be off while somebody holds it
 	lampPrompt.Enabled = state.operator == nil
 	run:SetAttribute("Event", state.event)
+	run:SetAttribute("Chapter", Sim.chapter(state.night))
 	run:SetAttribute("Leaking", state.leaking)
 	run:SetAttribute("BagBonus", state.mods.bag)
 	local cards = {}

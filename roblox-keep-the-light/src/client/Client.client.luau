@@ -106,7 +106,7 @@ end)
 -- State in one plain table -------------------------------------------------------
 local function readRun()
 	local run = {}
-	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
+	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Chapter = 1, Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
 		local value = runFolder:GetAttribute(key)
 		run[key] = if value == nil then default else value
 	end
@@ -249,7 +249,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	Atmosphere.setBeam(beamYaw, run.Lit and run.Phase == "night", operating)
-	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night")
+	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night", Config.Chapters[run.Chapter])
 	Creatures.update(dt, os.clock())
 
 	hurt = math.max(0, hurt - dt * 1.6)

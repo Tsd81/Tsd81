@@ -1,5 +1,6 @@
 -- Simple bots play whole runs. Example, two players of medium skill, 20 runs:
--- lune run tests/balance.luau 2 0.5 20
+-- lune run tests/balance.luau 2 0.5 3
+-- A bot crew plays all 100 days. A lost night sends it back to the checkpoint, like in the game.
 local H = require("./harness")
 local process = require("@lune/process")
 local check = H.check
@@ -21,7 +22,7 @@ end
 -- Bots play whole runs, so the balance is measured and not guessed ---------------------
 -- skill: how fast the bot reacts and how well it aims
 local function play(players, skill, runs)
-	local wins, nights = 0, 0
+	local wins, minutes, losses = 0, 0, table.create(10, 0)
 	for _ = 1, runs do
 		local s = Sim.new(random)
 		local bots = {}
@@ -30,7 +31,7 @@ local function play(players, skill, runs)
 			bots[id].sim.x, bots[id].sim.z = Island.Cottage.x, Island.Cottage.z + 18
 		end
 		local steps, result = 0, nil
-		while not result and steps < 40000 do
+		while not result and steps < 500000 do
 			steps += 1
 			for _, bot in bots do
 				local p = bot.sim
@@ -113,20 +114,27 @@ local function play(players, skill, runs)
 			end
 			Sim.step(s, 0.1)
 			for _, data in s.events do
-				if data.type == "finished" then result = data end
+				if data.type == "finished" then
+					if data.won then result = data else
+						losses[Sim.chapter(s.night)] += 1
+						local total = 0
+						for _, value in losses do total += value end
+						if total > 60 * runs then result = data end
+					end
+				end
 			end
 			s.events = {}
 		end
 		check("a run always ends", result ~= nil)
-		if result then
-			nights += result.nights
-			if result.won then wins += 1 end
-		end
+		minutes += steps / 600
+		if result and result.won then wins += 1 end
 	end
-	return wins / runs, nights / runs
+	return wins, minutes / runs, losses
 end
-local wins, nights = play(players, skill, runs)
-print(string.format("players %d  skill %.2f  ->  wins %3d%%  average nights %.1f", players, skill, wins * 100, nights))
+local wins, minutes, losses = play(players, skill, runs)
+local shown = {}
+for index, value in losses do shown[index] = string.format("%.1f", value / runs) end
+print(string.format("players %d  skill %.1f  finished %d of %d  hours %.1f  losses by chapter %s", players, skill, wins, runs, minutes / 60, table.concat(shown, " ")))
 if H.failed > 0 then
 	process.exit(1)
 end

@@ -38,11 +38,20 @@ function Sim.tankSize(state)
 end
 
 function Sim.isStorm(night)
-	return Config.StormNights[night] == true
+	return night > 1 and night % Config.StormEvery == 0 or night % Config.GiantEvery == 0
+end
+
+-- How hard a night is. The first ten nights climb quickly, the next ninety slowly.
+function Sim.level(night)
+	return math.min(night, 10) + math.max(0, night - 10) * Config.LateLevel
+end
+
+function Sim.chapter(night)
+	return math.clamp((night - 1) // Config.ChapterLength + 1, 1, #Config.Chapters)
 end
 
 function Sim.drain(state)
-	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (state.night - 1)) * state.mods.drain
+	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (Sim.level(state.night) - 1)) * state.mods.drain
 	if state.leaking then
 		drain *= Config.LeakDrain
 	end
@@ -58,7 +67,9 @@ local function count(map)
 end
 
 function Sim.nightCount(night, players)
-	local total = (Config.BaseCount + Config.CountPerNight * night) * (1 + Config.CountPerPlayer * (players - 1))
+	local level = Sim.level(night)
+	local waves = math.min(level, Config.CountLevels) + math.max(0, level - Config.CountLevels) * Config.LateCount
+	local total = (Config.BaseCount + Config.CountPerNight * waves) * (1 + Config.CountPerPlayer * (players - 1))
 	if players == 1 then
 		total *= Config.SoloCount
 	end
@@ -76,7 +87,7 @@ end
 
 -- Tonight's surprise: fixed on some nights, otherwise one that has not come up yet
 local function chooseEvent(state)
-	local fixed = Config.FixedEvents[state.night]
+	local fixed = Config.FixedEvents[state.night] or (state.night % Config.GiantEvery == 0 and "giant")
 	if fixed then
 		state.usedEvents[fixed] = true
 		return fixed
@@ -90,7 +101,11 @@ local function chooseEvent(state)
 			end
 		end
 	end
-	local pool = if #fresh > 0 then fresh else options
+	if #fresh == 0 then -- all of them came up: start again
+		fresh = options
+		state.usedEvents = {}
+	end
+	local pool = fresh
 	table.sort(pool)
 	local key = pool[math.min(#pool, 1 + math.floor(state.random() * #pool))]
 	state.usedEvents[key] = true
@@ -98,7 +113,12 @@ local function chooseEvent(state)
 end
 
 function Sim.offerCards(state)
-	local pool, cards = table.clone(Config.Cards), {}
+	local pool, cards = {}, {}
+	for _, card in Config.Cards do
+		if (state.taken[card.key] or 0) < (card.max or math.huge) then
+			table.insert(pool, card)
+		end
+	end
 	for _ = 1, 3 do
 		table.insert(cards, table.remove(pool, math.min(#pool, 1 + math.floor(state.random() * #pool))))
 	end
@@ -113,14 +133,18 @@ function Sim.vote(state, id, choice)
 	return false
 end
 
-function Sim.takeCard(state, card)
-	if card.mod then
-		state.mods[card.mod] = if card.add then state.mods[card.mod] + card.add else state.mods[card.mod] * card.times
-	end
+function Sim.applyCard(state, card)
+	state.mods[card.mod] = if card.add then state.mods[card.mod] + card.add else state.mods[card.mod] * card.times
 	if card.mod2 then
 		state.mods[card.mod2] *= card.times2
 	end
-	if card.key == "scrap" then
+end
+
+function Sim.takeCard(state, card)
+	state.taken[card.key] = (state.taken[card.key] or 0) + 1
+	if card.mod then
+		Sim.applyCard(state, card)
+	elseif card.key == "scrap" then
 		state.scrap += 10
 	elseif card.key == "oil" then
 		state.fuel = math.min(Sim.tankSize(state), state.fuel + 50)
@@ -204,11 +228,24 @@ function Sim.spawnItems(state)
 	end
 end
 
-function Sim.reset(state)
+-- What is kept between visits: the day, the workbench, the cards and the stores
+function Sim.snapshot(state)
+	return {
+		night = state.night,
+		fuel = math.floor(state.fuel),
+		scrap = state.scrap,
+		upgrades = table.clone(state.upgrades),
+		taken = table.clone(state.taken),
+	}
+end
+
+-- Starts a run: from day 1, or from a saved day
+function Sim.reset(state, saved)
 	for id in state.items or {} do
 		event(state, "itemGone", { id = id })
 	end
 	state.phase, state.night, state.time = "day", 1, Config.FirstDay
+	state.taken = {}
 	state.fuel, state.scrap, state.darkFor = Config.StartFuel, 0, 0
 	state.upgrades = { lens = 0, tank = 0, winch = 0 }
 	state.yaw, state.aim = 0, nil
@@ -217,18 +254,33 @@ function Sim.reset(state)
 	state.mods = { beam = 1, width = 0, speed = 0, bag = 0, armor = 1, drain = 1, battery = 1, crowd = 1, shells = 1 }
 	state.cards, state.votes, state.cardTime = nil, {}, 0
 	state.usedEvents, state.schedule, state.leaking, state.castaway = {}, {}, false, nil
+	if saved then
+		state.night, state.scrap = saved.night, saved.scrap
+		state.upgrades = table.clone(saved.upgrades)
+		state.taken = table.clone(saved.taken)
+		for _, card in Config.Cards do
+			for _ = 1, if card.mod then state.taken[card.key] or 0 else 0 do
+				Sim.applyCard(state, card)
+			end
+		end
+		state.fuel = math.max(Config.StartFuel, math.min(saved.fuel, Sim.tankSize(state)))
+	end
+	state.checkpoint = if saved and saved.checkpoint then saved.checkpoint else Sim.snapshot(state)
 	state.event = chooseEvent(state)
 	for _, player in state.players do
 		resetPlayer(state, player)
 		event(state, "revived", { id = player.id })
 	end
+	if saved and saved.night > 1 then
+		Sim.offerCards(state) -- the save is made before the dawn vote
+	end
 	Sim.spawnItems(state)
 	event(state, "phase", { phase = "day" })
 end
 
-function Sim.addPlayer(state, id, class)
+function Sim.addPlayer(state, id, class, saved)
 	if next(state.players) == nil then
-		Sim.reset(state)
+		Sim.reset(state, saved)
 	end
 	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1 }
 	resetPlayer(state, player)
@@ -432,6 +484,11 @@ local function spawnCreature(state, forced)
 			break
 		end
 	end
+	local chapter = Config.Chapters[Sim.chapter(state.night)]
+	local common = chapter.more
+	if common and not forced and not tonight.only and state.random() < (chapter.share or Config.ChapterShare) then
+		kind = common
+	end
 	local info = Config.Creatures[kind]
 	local angle = state.random() * math.pi * 2
 	if info.boss then
@@ -440,7 +497,7 @@ local function spawnCreature(state, forced)
 		angle = math.rad(-25 + 140 * state.random())
 	end
 	local x, z = Island.shore(angle, if info.boss then -12 else -5)
-	local hp = info.hp * (if forced then 1 else tonight.hp or 1) * (1 + Config.HealthGrowth * (state.night - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
+	local hp = info.hp * (if forced then 1 else tonight.hp or 1) * (1 + Config.HealthGrowth * (Sim.level(state.night) - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
 	table.insert(state.creatures, { id = newId(state), kind = kind, x = x, z = z, hp = hp, maxHp = hp, cool = 0 })
 end
 
@@ -479,6 +536,7 @@ local function finish(state, won, reason)
 		reason = reason,
 		nights = if won then Config.Nights else state.night - 1,
 		kills = state.kills,
+		back = if won then 1 else state.checkpoint.night,
 	})
 end
 
@@ -504,6 +562,11 @@ local function endNight(state)
 	state.night += 1
 	state.phase, state.time = "day", Config.DayLength
 	state.event = chooseEvent(state)
+	if state.night % Config.ChapterLength == 1 then
+		state.checkpoint = Sim.snapshot(state)
+		event(state, "chapter", { number = Sim.chapter(state.night) })
+	end
+	event(state, "dawn")
 	Sim.offerCards(state)
 	Sim.spawnItems(state)
 	event(state, "phase", { phase = "day" })
@@ -512,11 +575,13 @@ end
 local function stepBeam(state, dt)
 	if state.aim then
 		local speed = Config.BeamTurn + Config.WinchStep * state.upgrades.winch
+		local pull = 1
 		for _, creature in state.creatures do
 			if creature.singing then
-				speed *= Config.SirenPull
+				pull *= Config.SirenPull
 			end
 		end
+		speed *= math.max(Config.SirenLimit, pull)
 		local turn = angleDifference(state.aim, state.yaw)
 		state.yaw = (state.yaw + math.clamp(turn, -speed * dt, speed * dt)) % 360
 	else
@@ -531,7 +596,7 @@ local function inBeam(state, creature)
 	if distance < Config.BeamMinRange or distance > Config.BeamMaxRange then
 		return false
 	end
-	local half = Config.BeamHalfWidth + Config.LensWidth * state.upgrades.lens + state.mods.width + math.deg(math.atan(1.5 * Config.Creatures[creature.kind].scale / distance))
+	local half = Config.BeamHalfWidth + Config.LensWidth * math.min(3, state.upgrades.lens) + state.mods.width + math.deg(math.atan(1.5 * Config.Creatures[creature.kind].scale / distance))
 	return math.abs(angleDifference(math.deg(math.atan2(dx, dz)), state.yaw)) <= half
 end
 Sim.inBeam = inBeam
@@ -760,7 +825,8 @@ function Sim.step(state, dt)
 			endNight(state)
 		end
 	elseif state.time <= 0 then
-		Sim.reset(state)
+		local back = if state.phase == "won" then nil else state.checkpoint
+		Sim.reset(state, back)
 	end
 end
 

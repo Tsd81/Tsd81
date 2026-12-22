@@ -94,14 +94,15 @@ local Config = {}
 
 Config.GameName = "Keep the Light"
 Config.MaxPlayers = 5
-Config.Nights = 10
-Config.StormNights = { [3] = true, [6] = true, [9] = true, [10] = true }
+Config.Nights = 100
+Config.ChapterLength = 10 -- a lost run goes back to the first day of its chapter
+Config.StormEvery = 3 -- every third night is a storm
 
 -- Time, in seconds
 Config.FirstDay = 100
-Config.DayLength = 75
-Config.NightLength = 90
-Config.EndScreen = 20
+Config.DayLength = 60
+Config.NightLength = 75
+Config.EndScreen = 12
 Config.DarkLimit = 40 -- the run is lost after the lamp stays dark this long at night
 
 -- Lamp and fuel
@@ -148,6 +149,11 @@ Config.FlareDamage = 35
 Config.Items = { wood = 11, oil = 3, scrap = 5 }
 Config.ItemsPerPlayer = 0.6
 
+-- Difficulty: the first ten nights grow by one level each, later nights by LateLevel.
+Config.LateLevel = 0.35
+Config.CountLevels = 9 -- after this level nights mostly bring tougher creatures, not more of them
+Config.LateCount = 0.35
+
 -- Creatures from the sea
 Config.MaxAlive = 40
 Config.BaseCount = 3
@@ -156,7 +162,7 @@ Config.CountPerPlayer = 0.9
 Config.SoloCount = 0.85 -- fewer creatures for a lone keeper
 Config.StormCount = 1.3
 Config.HealthGrowth = 0.28
-Config.HealthPerPlayer = 0.35 -- tougher creatures for bigger crews
+Config.HealthPerPlayer = 0.55 -- tougher creatures for bigger crews
 Config.DarkSpeed = 1.25
 Config.Sight = 45
 Config.HitTime = 1.4
@@ -172,11 +178,13 @@ Config.Creatures = {
 	{ name = "The Deep One", hp = 620, speed = 3.4, damage = 45, scale = 5, from = 99, share = 0, boss = true },
 	{ name = "Castaway", hp = 1, speed = 13, damage = 0, scale = 0.8, from = 99, share = 0, friend = true },
 }
-Config.SirenPull = 0.5 -- lamp speed left for each singing siren
+Config.SirenPull = 0.6 -- lamp speed left for each singing siren
+Config.SirenLimit = 0.3 -- but never slower than this
 Config.BossSight = 26
 
 -- What makes each night different. The crew learns it at dawn and can prepare.
-Config.FixedEvents = { [1] = "calm", [2] = "castaway", [5] = "giant", [10] = "giant" }
+Config.FixedEvents = { [1] = "calm", [2] = "castaway", [5] = "giant" }
+Config.GiantEvery = 10 -- and the giant returns on every tenth night
 Config.Events = {
 	calm = { name = "A quiet night", info = "Learn the lamp while you can" },
 	castaway = { name = "A voice on the beach", info = "Bring the castaway to the cottage before dawn", random = true },
@@ -187,14 +195,30 @@ Config.Events = {
 	shades = { name = "Eyes in the dark", info = "Shades walk tonight. Only light shows them", random = true, only = 5, count = 0.9 },
 	giant = { name = "The Deep One", info = "Something enormous is rising from the sea", count = 0.6 },
 }
-Config.SirenTimes = { 80, 58, 36 } -- seconds left in the night
-Config.GiantTime = 76
-Config.CastawayTime = 80
-Config.LeakTimes = { 70, 34 }
+Config.SirenTimes = { 66, 48, 30 } -- seconds left in the night
+Config.GiantTime = 66
+Config.CastawayTime = 68
+Config.LeakTimes = { 58, 28 }
 Config.LeakDrain = 3
 Config.PatchTime = 2.5
 Config.CastawayReward = { scrap = 8, shells = 25 }
 Config.GiantReward = { scrap = 12, shells = 60 }
+
+-- Ten chapters of ten days. Each one has its own weather, light and most common creature.
+-- more = creature number that is seen more often; tint colours the night.
+Config.Chapters = {
+	{ name = "The Arrival", tint = { 226, 236, 255 } },
+	{ name = "Black Water", tint = { 205, 228, 240 }, more = 5 },
+	{ name = "The Long Fog", tint = { 226, 232, 236 }, fog = 0.35, more = 5 },
+	{ name = "First Snow", tint = { 222, 236, 255 }, snow = 0.6, more = 2 },
+	{ name = "Deep Winter", tint = { 206, 226, 255 }, snow = 1, fog = 0.15, more = 3, share = 0.12 },
+	{ name = "The Singing Coast", tint = { 212, 246, 236 }, more = 4, share = 0.1 },
+	{ name = "Red Moon", tint = { 255, 190, 178 }, more = 2 },
+	{ name = "The Lost Fleet", tint = { 232, 226, 206 }, fog = 0.2, more = 3 },
+	{ name = "Ash and Salt", tint = { 236, 214, 196 }, snow = 0.4, more = 5 },
+	{ name = "The Last Watch", tint = { 214, 206, 255 }, fog = 0.1, more = 3 },
+}
+Config.ChapterShare = 0.22 -- how often a creature is the chapter's own kind, unless the chapter has its own share
 
 -- At dawn the crew votes for one of three cards. Cards last until the run ends and are free.
 Config.CardTime = 25
@@ -202,23 +226,23 @@ Config.Cards = {
 	{ key = "scrap", name = "Tide's Gift", info = "+10 scrap right now" },
 	{ key = "oil", name = "Oil Slick", info = "+50 fuel right now" },
 	{ key = "flares", name = "Signal Box", info = "2 flares for every keeper" },
-	{ key = "beam", name = "Burning Lens", info = "The beam burns 25% stronger", mod = "beam", times = 1.25 },
-	{ key = "width", name = "Wide Flame", info = "The beam is wider", mod = "width", add = 2 },
-	{ key = "speed", name = "Dry Boots", info = "Everyone walks faster", mod = "speed", add = 2 },
-	{ key = "bag", name = "Deep Pockets", info = "Everyone carries 1 more", mod = "bag", add = 1 },
-	{ key = "armor", name = "Salt Skin", info = "Creatures hurt you 25% less", mod = "armor", times = 0.75 },
-	{ key = "drain", name = "Long Wick", info = "The lamp burns 15% less fuel", mod = "drain", times = 0.85 },
-	{ key = "battery", name = "Dry Cells", info = "Torches last twice as long", mod = "battery", times = 0.5 },
-	{ key = "blood", name = "Blood Tide", info = "Danger: 30% more creatures, 60% more Shells", mod = "crowd", times = 1.3, mod2 = "shells", times2 = 1.6, danger = true },
+	{ key = "beam", name = "Burning Lens", info = "The beam burns stronger", mod = "beam", add = 0.25, max = 12 },
+	{ key = "width", name = "Wide Flame", info = "The beam is wider", mod = "width", add = 1, max = 5 },
+	{ key = "speed", name = "Dry Boots", info = "Everyone walks faster", mod = "speed", add = 1, max = 5 },
+	{ key = "bag", name = "Deep Pockets", info = "Everyone carries 1 more", mod = "bag", add = 1, max = 5 },
+	{ key = "armor", name = "Salt Skin", info = "Creatures hurt you 10% less", mod = "armor", times = 0.9, max = 7 },
+	{ key = "drain", name = "Long Wick", info = "The lamp burns 8% less fuel", mod = "drain", times = 0.92, max = 8 },
+	{ key = "battery", name = "Dry Cells", info = "Torches last longer", mod = "battery", times = 0.7, max = 3 },
+	{ key = "blood", name = "Blood Tide", info = "Danger: 20% more creatures, 40% more Shells", mod = "crowd", times = 1.2, mod2 = "shells", times2 = 1.4, max = 2, danger = true },
 }
 
 -- Upgrades for the current run, paid with shared scrap at the workbench
 Config.Upgrades = {
-	{ key = "lens", name = "Clean Lens", info = "Wider and stronger beam", costs = { 4, 8, 14 } },
-	{ key = "tank", name = "Bigger Tank", info = "+40 fuel capacity", costs = { 4, 8, 14 } },
-	{ key = "winch", name = "Oiled Winch", info = "The lamp turns faster", costs = { 3, 6, 10 } },
+	{ key = "lens", name = "Clean Lens", info = "Wider and stronger beam", costs = { 4, 8, 14, 22, 32, 44, 58, 74 } },
+	{ key = "tank", name = "Bigger Tank", info = "+40 fuel capacity", costs = { 4, 8, 14, 24, 36 } },
+	{ key = "winch", name = "Oiled Winch", info = "The lamp turns faster", costs = { 3, 6, 10, 18 } },
 }
-Config.LensWidth = 1.5
+Config.LensWidth = 1.5 -- for the first three levels
 Config.LensDamage = 0.25
 Config.TankStep = 40
 Config.WinchStep = 25
@@ -236,7 +260,9 @@ Config.Classes = {
 Config.ShellsBase = 10
 Config.ShellsPerNight = 5
 Config.ShellsPerKill = 1
-Config.ShellsForWin = 150
+Config.ShellNights = 10 -- the nightly reward stops growing after this night
+Config.ShellsForChapter = 100
+Config.ShellsForWin = 2000
 
 -- Paste the IDs from Creator Hub > Monetization. While an ID is 0 the item shows "Soon".
 -- Nothing here is random: players always see exactly what they buy.
@@ -268,7 +294,7 @@ Config.Journal = {
 	"Day 20. The big one wears a bosun's whistle. It blew the tune for 'all hands'.",
 	"Day 26. They are not climbing out of the sea to hurt us. They are climbing out to put out the light.",
 	"Day 31. If the light dies, whatever sleeps below will think it is home time.",
-	"Day 40. A ship answered. Ten nights, she said. Keep the light ten nights and she will find us.",
+	"Day 40. A ship answered. A hundred days, she said. Keep the light a hundred days and she will find us.",
 }
 
 return Config
@@ -441,6 +467,7 @@ function Logic.newProfile()
 		owned = { keeper = true },
 		pages = {}, -- string keys, so the save stays a plain dictionary
 		receipts = {},
+		run = {}, -- the saved day: see Logic.savedRun
 	}
 end
 
@@ -459,6 +486,36 @@ function Logic.repair(data)
 		data.class = "keeper"
 	end
 	return data
+end
+
+local function count(value, high)
+	return if type(value) == "number" and value == value then math.clamp(math.floor(value), 0, high) else 0
+end
+
+local function repairDay(data)
+	if type(data) ~= "table" or type(data.night) ~= "number" then
+		return nil
+	end
+	local result = { night = math.max(1, count(data.night, Config.Nights)), fuel = count(data.fuel, 1000), scrap = count(data.scrap, 100000), upgrades = {}, taken = {} }
+	local upgrades = if type(data.upgrades) == "table" then data.upgrades else {}
+	local taken = if type(data.taken) == "table" then data.taken else {}
+	for _, upgrade in Config.Upgrades do
+		result.upgrades[upgrade.key] = count(upgrades[upgrade.key], #upgrade.costs)
+	end
+	for _, card in Config.Cards do
+		result.taken[card.key] = count(taken[card.key], card.max or 1000)
+	end
+	return result
+end
+
+-- The run this player can continue, checked field by field, or nil
+function Logic.savedRun(profile)
+	local day = repairDay(profile.run.day)
+	if not day then
+		return nil
+	end
+	day.checkpoint = repairDay(profile.run.checkpoint)
+	return day
 end
 
 function Logic.findClass(key)
@@ -488,7 +545,7 @@ function Logic.chooseClass(profile, key)
 end
 
 function Logic.nightReward(night, kills, won)
-	local shells = Config.ShellsBase + Config.ShellsPerNight * night + Config.ShellsPerKill * kills
+	local shells = Config.ShellsBase + Config.ShellsPerNight * math.min(night, Config.ShellNights) + Config.ShellsPerKill * kills
 	return if won then shells + Config.ShellsForWin else shells
 end
 
@@ -628,6 +685,7 @@ local function sendProfile(player)
 			class = profile.class,
 			owned = profile.owned,
 			pages = profile.pages,
+			day = profile.run.day and profile.run.day.night,
 			supporter = session.supporter,
 		})
 	end
@@ -855,6 +913,26 @@ local function tellAll(kind, text)
 	end
 end
 
+-- Everybody who saw this dawn can continue from here, alone or with others
+local function saveRun(day, checkpoint)
+	for player, session in sessions do
+		local run = session.profile.run
+		-- Helping a crew on an earlier day never takes away a later save
+		if not run.day or (tonumber(run.day.night) or 0) <= day.night or session.lead then
+			run.day, run.checkpoint = table.clone(day), table.clone(checkpoint)
+		end
+		sendProfile(player)
+	end
+end
+
+function handlers.dawn()
+	saveRun(Sim.snapshot(state), state.checkpoint)
+end
+
+function handlers.chapter(data)
+	giveShells(Config.ShellsForChapter, "Chapter " .. data.number .. ": " .. Config.Chapters[data.number].name .. ". Checkpoint saved.")
+end
+
 function handlers.card(data)
 	tellAll("good", data.name .. ": " .. data.info)
 end
@@ -888,6 +966,14 @@ function handlers.arrived(data)
 end
 
 function handlers.finished(data)
+	for _, session in sessions do
+		local run = session.profile.run
+		if data.won then
+			session.profile.run = {}
+		elseif session.lead then
+			run.day, run.checkpoint = table.clone(state.checkpoint), table.clone(state.checkpoint)
+		end
+	end
 	effectEvent:FireAllClients("finished", data)
 end
 
@@ -980,6 +1066,24 @@ function actions.upgrade(player, _, key)
 		if message then
 			notify(player, if ok then "good" else "warn", message)
 		end
+	end
+end
+
+function actions.restart(player, session)
+	local crew = 0
+	for _ in sessions do
+		crew += 1
+	end
+	if crew > 1 or state.phase ~= "day" then
+		notify(player, "warn", "Only a lone keeper can start over, and only by day")
+	elseif os.clock() - (session.restartAsked or -99) > 6 then
+		session.restartAsked = os.clock()
+		notify(player, "warn", "This erases day " .. state.night .. ". Press again to start from day 1")
+	else
+		session.restartAsked = nil
+		session.profile.run, session.lead = {}, true
+		Sim.reset(state)
+		notify(player, "good", "A new watch begins")
 	end
 end
 
@@ -1098,7 +1202,11 @@ local function onPlayerAdded(player)
 		return
 	end
 	local session = { profile = profile, supporter = false, windowStart = 0, requests = 0 }
-	session.sim = Sim.addPlayer(state, player.UserId, profile.class)
+	-- The first keeper on the island brings their saved day
+	local lead = next(sessions) == nil
+	local saved = if lead then Logic.savedRun(profile) else nil
+	session.lead = lead
+	session.sim = Sim.addPlayer(state, player.UserId, profile.class, saved)
 	sessions[player] = session
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
@@ -1107,6 +1215,9 @@ local function onPlayerAdded(player)
 		task.spawn(onCharacter, player, player.Character)
 	end
 	sendProfile(player)
+	if saved and saved.night > 1 then
+		notify(player, "good", "Welcome back. The watch continues on day " .. saved.night)
+	end
 	funnel(player, 1)
 	for id in passById do
 		task.spawn(function()
@@ -1145,6 +1256,7 @@ local function publish()
 	-- E also leaves the wheel, so the prompt must be off while somebody holds it
 	lampPrompt.Enabled = state.operator == nil
 	run:SetAttribute("Event", state.event)
+	run:SetAttribute("Chapter", Sim.chapter(state.night))
 	run:SetAttribute("Leaking", state.leaking)
 	run:SetAttribute("BagBonus", state.mods.bag)
 	local cards = {}
@@ -1419,11 +1531,20 @@ function Sim.tankSize(state)
 end
 
 function Sim.isStorm(night)
-	return Config.StormNights[night] == true
+	return night > 1 and night % Config.StormEvery == 0 or night % Config.GiantEvery == 0
+end
+
+-- How hard a night is. The first ten nights climb quickly, the next ninety slowly.
+function Sim.level(night)
+	return math.min(night, 10) + math.max(0, night - 10) * Config.LateLevel
+end
+
+function Sim.chapter(night)
+	return math.clamp((night - 1) // Config.ChapterLength + 1, 1, #Config.Chapters)
 end
 
 function Sim.drain(state)
-	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (state.night - 1)) * state.mods.drain
+	local drain = Config.FuelDrain * (1 + Config.DrainGrowth * (Sim.level(state.night) - 1)) * state.mods.drain
 	if state.leaking then
 		drain *= Config.LeakDrain
 	end
@@ -1439,7 +1560,9 @@ local function count(map)
 end
 
 function Sim.nightCount(night, players)
-	local total = (Config.BaseCount + Config.CountPerNight * night) * (1 + Config.CountPerPlayer * (players - 1))
+	local level = Sim.level(night)
+	local waves = math.min(level, Config.CountLevels) + math.max(0, level - Config.CountLevels) * Config.LateCount
+	local total = (Config.BaseCount + Config.CountPerNight * waves) * (1 + Config.CountPerPlayer * (players - 1))
 	if players == 1 then
 		total *= Config.SoloCount
 	end
@@ -1457,7 +1580,7 @@ end
 
 -- Tonight's surprise: fixed on some nights, otherwise one that has not come up yet
 local function chooseEvent(state)
-	local fixed = Config.FixedEvents[state.night]
+	local fixed = Config.FixedEvents[state.night] or (state.night % Config.GiantEvery == 0 and "giant")
 	if fixed then
 		state.usedEvents[fixed] = true
 		return fixed
@@ -1471,7 +1594,11 @@ local function chooseEvent(state)
 			end
 		end
 	end
-	local pool = if #fresh > 0 then fresh else options
+	if #fresh == 0 then -- all of them came up: start again
+		fresh = options
+		state.usedEvents = {}
+	end
+	local pool = fresh
 	table.sort(pool)
 	local key = pool[math.min(#pool, 1 + math.floor(state.random() * #pool))]
 	state.usedEvents[key] = true
@@ -1479,7 +1606,12 @@ local function chooseEvent(state)
 end
 
 function Sim.offerCards(state)
-	local pool, cards = table.clone(Config.Cards), {}
+	local pool, cards = {}, {}
+	for _, card in Config.Cards do
+		if (state.taken[card.key] or 0) < (card.max or math.huge) then
+			table.insert(pool, card)
+		end
+	end
 	for _ = 1, 3 do
 		table.insert(cards, table.remove(pool, math.min(#pool, 1 + math.floor(state.random() * #pool))))
 	end
@@ -1494,14 +1626,18 @@ function Sim.vote(state, id, choice)
 	return false
 end
 
-function Sim.takeCard(state, card)
-	if card.mod then
-		state.mods[card.mod] = if card.add then state.mods[card.mod] + card.add else state.mods[card.mod] * card.times
-	end
+function Sim.applyCard(state, card)
+	state.mods[card.mod] = if card.add then state.mods[card.mod] + card.add else state.mods[card.mod] * card.times
 	if card.mod2 then
 		state.mods[card.mod2] *= card.times2
 	end
-	if card.key == "scrap" then
+end
+
+function Sim.takeCard(state, card)
+	state.taken[card.key] = (state.taken[card.key] or 0) + 1
+	if card.mod then
+		Sim.applyCard(state, card)
+	elseif card.key == "scrap" then
 		state.scrap += 10
 	elseif card.key == "oil" then
 		state.fuel = math.min(Sim.tankSize(state), state.fuel + 50)
@@ -1585,11 +1721,24 @@ function Sim.spawnItems(state)
 	end
 end
 
-function Sim.reset(state)
+-- What is kept between visits: the day, the workbench, the cards and the stores
+function Sim.snapshot(state)
+	return {
+		night = state.night,
+		fuel = math.floor(state.fuel),
+		scrap = state.scrap,
+		upgrades = table.clone(state.upgrades),
+		taken = table.clone(state.taken),
+	}
+end
+
+-- Starts a run: from day 1, or from a saved day
+function Sim.reset(state, saved)
 	for id in state.items or {} do
 		event(state, "itemGone", { id = id })
 	end
 	state.phase, state.night, state.time = "day", 1, Config.FirstDay
+	state.taken = {}
 	state.fuel, state.scrap, state.darkFor = Config.StartFuel, 0, 0
 	state.upgrades = { lens = 0, tank = 0, winch = 0 }
 	state.yaw, state.aim = 0, nil
@@ -1598,18 +1747,33 @@ function Sim.reset(state)
 	state.mods = { beam = 1, width = 0, speed = 0, bag = 0, armor = 1, drain = 1, battery = 1, crowd = 1, shells = 1 }
 	state.cards, state.votes, state.cardTime = nil, {}, 0
 	state.usedEvents, state.schedule, state.leaking, state.castaway = {}, {}, false, nil
+	if saved then
+		state.night, state.scrap = saved.night, saved.scrap
+		state.upgrades = table.clone(saved.upgrades)
+		state.taken = table.clone(saved.taken)
+		for _, card in Config.Cards do
+			for _ = 1, if card.mod then state.taken[card.key] or 0 else 0 do
+				Sim.applyCard(state, card)
+			end
+		end
+		state.fuel = math.max(Config.StartFuel, math.min(saved.fuel, Sim.tankSize(state)))
+	end
+	state.checkpoint = if saved and saved.checkpoint then saved.checkpoint else Sim.snapshot(state)
 	state.event = chooseEvent(state)
 	for _, player in state.players do
 		resetPlayer(state, player)
 		event(state, "revived", { id = player.id })
 	end
+	if saved and saved.night > 1 then
+		Sim.offerCards(state) -- the save is made before the dawn vote
+	end
 	Sim.spawnItems(state)
 	event(state, "phase", { phase = "day" })
 end
 
-function Sim.addPlayer(state, id, class)
+function Sim.addPlayer(state, id, class, saved)
 	if next(state.players) == nil then
-		Sim.reset(state)
+		Sim.reset(state, saved)
 	end
 	local player = { id = id, class = class or "keeper", x = 0, y = 0, z = 0, lx = 0, lz = 1 }
 	resetPlayer(state, player)
@@ -1813,6 +1977,11 @@ local function spawnCreature(state, forced)
 			break
 		end
 	end
+	local chapter = Config.Chapters[Sim.chapter(state.night)]
+	local common = chapter.more
+	if common and not forced and not tonight.only and state.random() < (chapter.share or Config.ChapterShare) then
+		kind = common
+	end
 	local info = Config.Creatures[kind]
 	local angle = state.random() * math.pi * 2
 	if info.boss then
@@ -1821,7 +1990,7 @@ local function spawnCreature(state, forced)
 		angle = math.rad(-25 + 140 * state.random())
 	end
 	local x, z = Island.shore(angle, if info.boss then -12 else -5)
-	local hp = info.hp * (if forced then 1 else tonight.hp or 1) * (1 + Config.HealthGrowth * (state.night - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
+	local hp = info.hp * (if forced then 1 else tonight.hp or 1) * (1 + Config.HealthGrowth * (Sim.level(state.night) - 1)) * (1 + Config.HealthPerPlayer * math.max(0, count(state.players) - 1))
 	table.insert(state.creatures, { id = newId(state), kind = kind, x = x, z = z, hp = hp, maxHp = hp, cool = 0 })
 end
 
@@ -1860,6 +2029,7 @@ local function finish(state, won, reason)
 		reason = reason,
 		nights = if won then Config.Nights else state.night - 1,
 		kills = state.kills,
+		back = if won then 1 else state.checkpoint.night,
 	})
 end
 
@@ -1885,6 +2055,11 @@ local function endNight(state)
 	state.night += 1
 	state.phase, state.time = "day", Config.DayLength
 	state.event = chooseEvent(state)
+	if state.night % Config.ChapterLength == 1 then
+		state.checkpoint = Sim.snapshot(state)
+		event(state, "chapter", { number = Sim.chapter(state.night) })
+	end
+	event(state, "dawn")
 	Sim.offerCards(state)
 	Sim.spawnItems(state)
 	event(state, "phase", { phase = "day" })
@@ -1893,11 +2068,13 @@ end
 local function stepBeam(state, dt)
 	if state.aim then
 		local speed = Config.BeamTurn + Config.WinchStep * state.upgrades.winch
+		local pull = 1
 		for _, creature in state.creatures do
 			if creature.singing then
-				speed *= Config.SirenPull
+				pull *= Config.SirenPull
 			end
 		end
+		speed *= math.max(Config.SirenLimit, pull)
 		local turn = angleDifference(state.aim, state.yaw)
 		state.yaw = (state.yaw + math.clamp(turn, -speed * dt, speed * dt)) % 360
 	else
@@ -1912,7 +2089,7 @@ local function inBeam(state, creature)
 	if distance < Config.BeamMinRange or distance > Config.BeamMaxRange then
 		return false
 	end
-	local half = Config.BeamHalfWidth + Config.LensWidth * state.upgrades.lens + state.mods.width + math.deg(math.atan(1.5 * Config.Creatures[creature.kind].scale / distance))
+	local half = Config.BeamHalfWidth + Config.LensWidth * math.min(3, state.upgrades.lens) + state.mods.width + math.deg(math.atan(1.5 * Config.Creatures[creature.kind].scale / distance))
 	return math.abs(angleDifference(math.deg(math.atan2(dx, dz)), state.yaw)) <= half
 end
 Sim.inBeam = inBeam
@@ -2141,7 +2318,8 @@ function Sim.step(state, dt)
 			endNight(state)
 		end
 	elseif state.time <= 0 then
-		Sim.reset(state)
+		local back = if state.phase == "won" then nil else state.checkpoint
+		Sim.reset(state, back)
 	end
 end
 
@@ -2916,6 +3094,11 @@ local rain = emitter(rainSource, {
 	Color = ColorSequence.new(rgb(186, 204, 220)), LightInfluence = 1, LightEmission = 0.1,
 	Orientation = Enum.ParticleOrientation.VelocityParallel, Acceleration = Vector3.new(12, 0, 12),
 })
+local snow = emitter(rainSource, {
+	Texture = SMOKE, EmissionDirection = Enum.NormalId.Bottom, Speed = NumberRange.new(9, 15), Lifetime = NumberRange.new(2.6, 3.6),
+	Rate = 0, Size = NumberSequence.new(0.22, 0.3), Transparency = NumberSequence.new(0.15), Color = ColorSequence.new(rgb(236, 242, 250)),
+	LightInfluence = 1, SpreadAngle = Vector2.new(25, 25), Acceleration = Vector3.new(5, 0, 5),
+})
 local fogSource = anchor(Vector3.new(130, 2, 130))
 local fog = emitter(fogSource, {
 	Texture = SMOKE, Speed = NumberRange.new(0.5, 1.5), Lifetime = NumberRange.new(9, 13), Rate = 5,
@@ -3029,11 +3212,14 @@ local function loopVolume(name, volume)
 end
 
 -- Every frame -------------------------------------------------------------------------
+local snowAmount = 0
 local stormAmount, thickAmount, flash, nextStrike = 0, 0, 0, 12
 local clockNow = 7
 
-function Atmosphere.update(dt, phase, left, storm, camera, thick)
-	thickAmount += ((if thick then 1 else 0) - thickAmount) * math.min(1, dt * 0.4)
+function Atmosphere.update(dt, phase, left, storm, camera, thick, chapter)
+	chapter = chapter or Config.Chapters[1]
+	snowAmount += ((chapter.snow or 0) - snowAmount) * math.min(1, dt * 0.3)
+	thickAmount += ((if thick then 1 else chapter.fog or 0) - thickAmount) * math.min(1, dt * 0.4)
 	stormAmount += ((if storm then 1 else 0) - stormAmount) * math.min(1, dt * 0.4)
 	local target = Atmosphere.clock(phase, left)
 	-- The server sends whole seconds, so ease towards them
@@ -3059,13 +3245,14 @@ function Atmosphere.update(dt, phase, left, storm, camera, thick)
 	Lighting.OutdoorAmbient = look.Outdoor:Lerp(rgb(170, 190, 225), strike * 0.8)
 	air.Density, air.Haze, air.Glare = look.Density, look.Haze, look.Glare
 	air.Color, air.Decay = look.Air, look.Decay
-	grade.Saturation, grade.Contrast, grade.TintColor = look.Saturation, look.Contrast, look.Tint
+	grade.Saturation, grade.Contrast, grade.TintColor = look.Saturation, look.Contrast, look.Tint:Lerp(rgb(chapter.tint[1], chapter.tint[2], chapter.tint[3]), 0.6)
 	clouds.Cover = look.Cover
 	workspace.Terrain.WaterWaveSize = look.Wave
 
 	local at = camera.CFrame.Position
 	rainSource.Position = at + Vector3.new(0, 30, 0)
-	rain.Rate = 900 * look.Rain
+	rain.Rate = 900 * look.Rain * (1 - snowAmount)
+	snow.Rate = 260 * snowAmount
 	fogSource.Position = Vector3.new(at.X, math.max(0, Island.height(at.X, at.Z)) + 3, at.Z)
 	fog.Rate = 6 * look.Fog
 	loopVolume("waves", 0.35 + 0.3 * look.Wave)
@@ -3235,7 +3422,7 @@ end)
 -- State in one plain table -------------------------------------------------------
 local function readRun()
 	local run = {}
-	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
+	for key, default in { Phase = "day", Night = 1, Time = 0, Storm = false, Fuel = 0, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 0, Operator = 0, Event = "calm", Chapter = 1, Leaking = false, BagBonus = 0, Cards = "", Votes = "", CardTime = 0, Castaway = "", Guide = 0 } do
 		local value = runFolder:GetAttribute(key)
 		run[key] = if value == nil then default else value
 	end
@@ -3378,7 +3565,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	Atmosphere.setBeam(beamYaw, run.Lit and run.Phase == "night", operating)
-	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night")
+	Atmosphere.update(dt, run.Phase, run.Time, run.Storm, camera, run.Event == "fog" and run.Phase == "night", Config.Chapters[run.Chapter])
 	Creatures.update(dt, os.clock())
 
 	hurt = math.max(0, hurt - dt * 1.6)
@@ -3780,7 +3967,7 @@ Interface.leaveButton = make("TextButton", screen, {
 round(Interface.leaveButton, 8)
 
 -- What makes tonight special
-local tonight = text(top, { Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
+local tonight = text(top, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(940, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
 
 -- The giant's health
 local boss = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 146), Size = UDim2.fromOffset(420, 12), BackgroundColor3 = rgb(34, 24, 22), Visible = false })
@@ -3927,6 +4114,9 @@ function Interface.draw(context)
 				send("class", class.key)
 			end)
 		end
+		row(15, "Start over from day 1", "Only alone and by day. Erases the saved day " .. (profile.day or 1), "Restart", true, function()
+			send("restart")
+		end)
 		for index, item in Config.Passes do
 			row(20 + index, item.name, item.info, if profile.supporter then "Owned" elseif item.id == 0 then "Soon" else item.price .. " Robux", item.id ~= 0 and not profile.supporter, function()
 				send("buy", item.key)
@@ -3966,7 +4156,7 @@ local resultInfo = text(result, { AnchorPoint = Vector2.new(0.5, 0.5), Position 
 function Interface.result(data)
 	resultTitle.Text = data.reason
 	resultTitle.TextColor3 = if data.won then AMBER else RED
-	resultInfo.Text = "Nights survived: " .. data.nights .. "    Sent back to the sea: " .. data.kills
+	resultInfo.Text = "Nights survived: " .. data.nights .. "    Sent back to the sea: " .. data.kills .. (if data.won then "" else "\nYou wake up on day " .. (data.back or 1))
 	result.Visible = true
 end
 
@@ -4029,14 +4219,14 @@ function Interface.update(run, me, danger, hurt)
 	if run.Phase == "night" then
 		title.Text = (if run.Storm then "STORM NIGHT " else "NIGHT ") .. run.Night .. " OF " .. Config.Nights .. "   dawn in " .. minutes
 	elseif run.Phase == "day" then
-		title.Text = "DAY " .. run.Night .. "   dark in " .. minutes
+		title.Text = "DAY " .. run.Night .. " OF " .. Config.Nights .. "   dark in " .. minutes
 		result.Visible = false
 	else
-		title.Text = "A new watch begins in " .. run.Time
+		title.Text = "The watch continues in " .. run.Time
 	end
 	objective.Text = Interface.objective(run, me)
 	local event = Config.Events[run.Event]
-	tonight.Text = if not event or run.Phase == "over" or run.Phase == "won" then "" elseif run.Phase == "day" then "Tonight: " .. event.name .. ". " .. event.info else event.name
+	tonight.Text = if not event or run.Phase == "over" or run.Phase == "won" then "" elseif run.Phase == "day" then "Chapter " .. run.Chapter .. ", " .. Config.Chapters[run.Chapter].name .. ".  Tonight: " .. event.name .. ". " .. event.info else event.name
 	drawCards(run, opened ~= nil)
 	boss.Visible = run.Boss ~= nil
 	bossBar.Size = UDim2.fromScale(run.Boss or 0, 1)

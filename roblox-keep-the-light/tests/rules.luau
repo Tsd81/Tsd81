@@ -207,4 +207,47 @@ for number = 1, 10 do
 end
 check("nights do not repeat before all came up", seen.swarm and seen.fog and seen.leak and seen.siren and seen.shades and seen.giant == 2)
 
+-- A hundred days: chapters, checkpoints and the save
+check("ten chapters fill the hundred days", #Config.Chapters * Config.ChapterLength == Config.Nights and Sim.chapter(1) == 1 and Sim.chapter(10) == 1 and Sim.chapter(11) == 2 and Sim.chapter(100) == 10)
+for number = 2, 100 do
+	check("nights never get easier by level", Sim.level(number) > Sim.level(number - 1))
+	check("no night floods the sea", Sim.nightCount(number, 5) < 400)
+end
+local function skipNight()
+	state.phase, state.time, state.toSpawn, state.fuel, state.creatures, state.schedule = "night", 0.05, 0, 100, {}, {}
+	Sim.step(state, 0.1)
+end
+Sim.reset(state)
+for _ = 1, 13 do skipNight() Sim.vote(state, 1, 1) Sim.step(state, 0.1) end
+check("day 14 with a checkpoint on day 11", state.night == 14 and state.checkpoint.night == 11)
+state.scrap = 500
+Sim.upgrade(state, "lens")
+local saved = Logic.repair({ run = { day = Sim.snapshot(state), checkpoint = state.checkpoint } })
+local restored = Logic.savedRun(saved)
+check("a save can be continued", restored.night == 14 and restored.checkpoint.night == 11 and restored.upgrades.lens == state.upgrades.lens)
+local mods, taken = table.clone(state.mods), state.taken
+Sim.reset(state, restored)
+local same = true
+for key, value in mods do same = same and math.abs(value - state.mods[key]) < 1e-6 end
+check("cards survive the save", state.night == 14 and same and state.cards ~= nil)
+state.phase, state.fuel, state.darkFor, state.toSpawn, state.time = "night", 0, 99, 0, 50
+Sim.step(state, 0.1)
+check("a lost night ends the run", state.phase == "over")
+state.time = 0.01
+Sim.step(state, 0.1)
+check("and returns to the checkpoint", state.night == 11 and state.phase == "day" and state.checkpoint.night == 11)
+check("broken saves are cleaned", Logic.savedRun(Logic.repair({ run = { day = { night = 1e9, scrap = -5, upgrades = { lens = 99 }, taken = { beam = 0 / 0, hack = 5 } } } })).night == 100 and Logic.savedRun(Logic.repair({ run = { day = "x" } })) == nil)
+state.night = 100
+skipNight()
+check("a hundred nights win the game", state.phase == "won")
+state.time = 0.01
+Sim.step(state, 0.1)
+check("after the rescue a new watch begins", state.night == 1 and state.phase == "day")
+for _ = 1, 200 do
+	Sim.offerCards(state)
+	check("there are always three cards", #state.cards == 3)
+	Sim.takeCard(state, state.cards[1])
+end
+for _, card in Config.Cards do check("card limits hold", state.taken[card.key] <= (card.max or 1e9)) end
+
 H.finish()

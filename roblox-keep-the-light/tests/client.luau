@@ -95,7 +95,7 @@ end
 
 state({ Phase = "day", Night = 1, Time = 70, Storm = false, Fuel = 40, Tank = 100, Lit = true, DarkLeft = 0, Scrap = 5, Operator = 0, Upgrade_lens = 0, Upgrade_tank = 0, Upgrade_winch = 0 })
 draw(20)
-check("day title", shows("DAY 1   dark in 1:10"))
+check("day title", shows("DAY 1 OF 100   dark in 1:10"))
 check("day objective", shows("Gather driftwood and oil"))
 attributes = { wood = 5, oil = 0, scrap = 0, flares = 1, flash = false, down = false, class = "keeper", battery = 80 }
 draw()
@@ -192,6 +192,15 @@ state({ Event = "fog" })
 draw(100)
 check("the white night is thick", place:GetService("Lighting").Atmosphere.Density > 0.65, place:GetService("Lighting").Atmosphere.Density)
 
+for number = 1, 10 do
+	state({ Phase = if number % 2 == 0 then "day" else "night", Chapter = number, Night = number * 10, Event = "swarm" })
+	draw(30)
+end
+state({ Phase = "day", Chapter = 4 })
+draw()
+check("the chapter is shown", shows("Chapter 4, First Snow"))
+fire("Effect", "finished", { won = false, reason = "The light went out", nights = 13, kills = 9, back = 11 })
+check("the checkpoint is explained", shows("You wake up on day 11"))
 state({ Phase = "won" })
 fire("Effect", "finished", { won = true, reason = "The rescue ship is here", nights = 10, kills = 99 })
 draw()

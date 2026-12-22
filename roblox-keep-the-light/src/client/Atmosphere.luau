@@ -103,6 +103,11 @@ local rain = emitter(rainSource, {
 	Color = ColorSequence.new(rgb(186, 204, 220)), LightInfluence = 1, LightEmission = 0.1,
 	Orientation = Enum.ParticleOrientation.VelocityParallel, Acceleration = Vector3.new(12, 0, 12),
 })
+local snow = emitter(rainSource, {
+	Texture = SMOKE, EmissionDirection = Enum.NormalId.Bottom, Speed = NumberRange.new(9, 15), Lifetime = NumberRange.new(2.6, 3.6),
+	Rate = 0, Size = NumberSequence.new(0.22, 0.3), Transparency = NumberSequence.new(0.15), Color = ColorSequence.new(rgb(236, 242, 250)),
+	LightInfluence = 1, SpreadAngle = Vector2.new(25, 25), Acceleration = Vector3.new(5, 0, 5),
+})
 local fogSource = anchor(Vector3.new(130, 2, 130))
 local fog = emitter(fogSource, {
 	Texture = SMOKE, Speed = NumberRange.new(0.5, 1.5), Lifetime = NumberRange.new(9, 13), Rate = 5,
@@ -216,11 +221,14 @@ local function loopVolume(name, volume)
 end
 
 -- Every frame -------------------------------------------------------------------------
+local snowAmount = 0
 local stormAmount, thickAmount, flash, nextStrike = 0, 0, 0, 12
 local clockNow = 7
 
-function Atmosphere.update(dt, phase, left, storm, camera, thick)
-	thickAmount += ((if thick then 1 else 0) - thickAmount) * math.min(1, dt * 0.4)
+function Atmosphere.update(dt, phase, left, storm, camera, thick, chapter)
+	chapter = chapter or Config.Chapters[1]
+	snowAmount += ((chapter.snow or 0) - snowAmount) * math.min(1, dt * 0.3)
+	thickAmount += ((if thick then 1 else chapter.fog or 0) - thickAmount) * math.min(1, dt * 0.4)
 	stormAmount += ((if storm then 1 else 0) - stormAmount) * math.min(1, dt * 0.4)
 	local target = Atmosphere.clock(phase, left)
 	-- The server sends whole seconds, so ease towards them
@@ -246,13 +254,14 @@ function Atmosphere.update(dt, phase, left, storm, camera, thick)
 	Lighting.OutdoorAmbient = look.Outdoor:Lerp(rgb(170, 190, 225), strike * 0.8)
 	air.Density, air.Haze, air.Glare = look.Density, look.Haze, look.Glare
 	air.Color, air.Decay = look.Air, look.Decay
-	grade.Saturation, grade.Contrast, grade.TintColor = look.Saturation, look.Contrast, look.Tint
+	grade.Saturation, grade.Contrast, grade.TintColor = look.Saturation, look.Contrast, look.Tint:Lerp(rgb(chapter.tint[1], chapter.tint[2], chapter.tint[3]), 0.6)
 	clouds.Cover = look.Cover
 	workspace.Terrain.WaterWaveSize = look.Wave
 
 	local at = camera.CFrame.Position
 	rainSource.Position = at + Vector3.new(0, 30, 0)
-	rain.Rate = 900 * look.Rain
+	rain.Rate = 900 * look.Rain * (1 - snowAmount)
+	snow.Rate = 260 * snowAmount
 	fogSource.Position = Vector3.new(at.X, math.max(0, Island.height(at.X, at.Z)) + 3, at.Z)
 	fog.Rate = 6 * look.Fog
 	loopVolume("waves", 0.35 + 0.3 * look.Wave)

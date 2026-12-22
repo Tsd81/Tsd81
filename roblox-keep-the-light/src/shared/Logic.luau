@@ -12,6 +12,7 @@ function Logic.newProfile()
 		owned = { keeper = true },
 		pages = {}, -- string keys, so the save stays a plain dictionary
 		receipts = {},
+		run = {}, -- the saved day: see Logic.savedRun
 	}
 end
 
@@ -30,6 +31,36 @@ function Logic.repair(data)
 		data.class = "keeper"
 	end
 	return data
+end
+
+local function count(value, high)
+	return if type(value) == "number" and value == value then math.clamp(math.floor(value), 0, high) else 0
+end
+
+local function repairDay(data)
+	if type(data) ~= "table" or type(data.night) ~= "number" then
+		return nil
+	end
+	local result = { night = math.max(1, count(data.night, Config.Nights)), fuel = count(data.fuel, 1000), scrap = count(data.scrap, 100000), upgrades = {}, taken = {} }
+	local upgrades = if type(data.upgrades) == "table" then data.upgrades else {}
+	local taken = if type(data.taken) == "table" then data.taken else {}
+	for _, upgrade in Config.Upgrades do
+		result.upgrades[upgrade.key] = count(upgrades[upgrade.key], #upgrade.costs)
+	end
+	for _, card in Config.Cards do
+		result.taken[card.key] = count(taken[card.key], card.max or 1000)
+	end
+	return result
+end
+
+-- The run this player can continue, checked field by field, or nil
+function Logic.savedRun(profile)
+	local day = repairDay(profile.run.day)
+	if not day then
+		return nil
+	end
+	day.checkpoint = repairDay(profile.run.checkpoint)
+	return day
 end
 
 function Logic.findClass(key)
@@ -59,7 +90,7 @@ function Logic.chooseClass(profile, key)
 end
 
 function Logic.nightReward(night, kills, won)
-	local shells = Config.ShellsBase + Config.ShellsPerNight * night + Config.ShellsPerKill * kills
+	local shells = Config.ShellsBase + Config.ShellsPerNight * math.min(night, Config.ShellNights) + Config.ShellsPerKill * kills
 	return if won then shells + Config.ShellsForWin else shells
 end
 

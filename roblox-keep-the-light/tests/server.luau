@@ -242,6 +242,37 @@ H.event(Players, "PlayerRemoving").fire(ana)
 check("leaving saves and unlocks", database.player_11.lock == nil and database.player_11.data.class == "stoker")
 H.event(Players, "PlayerRemoving").fire(boris)
 step(5)
+-- The saved day comes back
+database.player_11.data.run = { day = { night = 23, fuel = 80, scrap = 7, upgrades = { lens = 2 }, taken = { beam = 1 } }, checkpoint = { night = 21, scrap = 3 } }
+H.event(Players, "PlayerAdded").fire(ana)
+step()
+check("the first keeper brings the saved day", run:GetAttribute("Night") == 23 and run:GetAttribute("Chapter") == 3 and run:GetAttribute("Upgrade_lens") == 2, run:GetAttribute("Night"))
+H.event(Players, "PlayerAdded").fire(boris)
+step()
+action.fire(ana, "restart") action.fire(ana, "restart")
+step()
+check("a crew cannot be reset by one keeper", run:GetAttribute("Night") == 23)
+guard = 0
+while run:GetAttribute("Night") == 23 and guard < 4000 do
+	guard += 1
+	ana:SetAttribute("x", 1)
+	step()
+	if run:GetAttribute("Phase") == "over" then break end
+end
+H.event(Players, "PlayerRemoving").fire(ana)
+local kept = database.player_11.data.run.day.night
+check("the save follows the run", kept == 24 or kept == 21, kept)
+H.event(Players, "PlayerRemoving").fire(boris)
+H.event(Players, "PlayerAdded").fire(ana)
+step()
+check("the run continues after leaving", run:GetAttribute("Night") == kept, run:GetAttribute("Night"))
+action.fire(ana, "restart")
+step()
+check("starting over asks first", run:GetAttribute("Night") == kept)
+action.fire(ana, "restart")
+step()
+check("then starts from day 1", run:GetAttribute("Night") == 1)
+H.event(Players, "PlayerRemoving").fire(ana)
 
 local count = 0
 local parts = {}

@@ -95,7 +95,7 @@ Interface.leaveButton = make("TextButton", screen, {
 round(Interface.leaveButton, 8)
 
 -- What makes tonight special
-local tonight = text(top, { Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
+local tonight = text(top, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(940, 20), TextSize = 15, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center })
 
 -- The giant's health
 local boss = make("Frame", screen, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 146), Size = UDim2.fromOffset(420, 12), BackgroundColor3 = rgb(34, 24, 22), Visible = false })
@@ -242,6 +242,9 @@ function Interface.draw(context)
 				send("class", class.key)
 			end)
 		end
+		row(15, "Start over from day 1", "Only alone and by day. Erases the saved day " .. (profile.day or 1), "Restart", true, function()
+			send("restart")
+		end)
 		for index, item in Config.Passes do
 			row(20 + index, item.name, item.info, if profile.supporter then "Owned" elseif item.id == 0 then "Soon" else item.price .. " Robux", item.id ~= 0 and not profile.supporter, function()
 				send("buy", item.key)
@@ -281,7 +284,7 @@ local resultInfo = text(result, { AnchorPoint = Vector2.new(0.5, 0.5), Position 
 function Interface.result(data)
 	resultTitle.Text = data.reason
 	resultTitle.TextColor3 = if data.won then AMBER else RED
-	resultInfo.Text = "Nights survived: " .. data.nights .. "    Sent back to the sea: " .. data.kills
+	resultInfo.Text = "Nights survived: " .. data.nights .. "    Sent back to the sea: " .. data.kills .. (if data.won then "" else "\nYou wake up on day " .. (data.back or 1))
 	result.Visible = true
 end
 
@@ -344,14 +347,14 @@ function Interface.update(run, me, danger, hurt)
 	if run.Phase == "night" then
 		title.Text = (if run.Storm then "STORM NIGHT " else "NIGHT ") .. run.Night .. " OF " .. Config.Nights .. "   dawn in " .. minutes
 	elseif run.Phase == "day" then
-		title.Text = "DAY " .. run.Night .. "   dark in " .. minutes
+		title.Text = "DAY " .. run.Night .. " OF " .. Config.Nights .. "   dark in " .. minutes
 		result.Visible = false
 	else
-		title.Text = "A new watch begins in " .. run.Time
+		title.Text = "The watch continues in " .. run.Time
 	end
 	objective.Text = Interface.objective(run, me)
 	local event = Config.Events[run.Event]
-	tonight.Text = if not event or run.Phase == "over" or run.Phase == "won" then "" elseif run.Phase == "day" then "Tonight: " .. event.name .. ". " .. event.info else event.name
+	tonight.Text = if not event or run.Phase == "over" or run.Phase == "won" then "" elseif run.Phase == "day" then "Chapter " .. run.Chapter .. ", " .. Config.Chapters[run.Chapter].name .. ".  Tonight: " .. event.name .. ". " .. event.info else event.name
 	drawCards(run, opened ~= nil)
 	boss.Visible = run.Boss ~= nil
 	bossBar.Size = UDim2.fromScale(run.Boss or 0, 1)
