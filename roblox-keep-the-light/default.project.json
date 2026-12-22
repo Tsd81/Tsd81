@@ -1,0 +1,51 @@
+{
+  "name": "KeepTheLight",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false, "GlobalWind": [14, 0, 14], "FallenPartsDestroyHeight": -120 },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": {
+          "Decoration": true,
+          "WaterColor": [0.09, 0.16, 0.18],
+          "WaterReflectance": 0.6,
+          "WaterTransparency": 0.35,
+          "WaterWaveSize": 0.45,
+          "WaterWaveSpeed": 16
+        },
+        "Clouds": { "$className": "Clouds", "$properties": { "Cover": 0.78, "Density": 0.8, "Color": [0.62, 0.66, 0.7] } }
+      }
+    },
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 16, "CharacterWalkSpeed": 17, "CharacterUseJumpPower": false, "CharacterJumpHeight": 7.2 },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } },
+      "StarterCharacterScripts": {
+        "Health": { "$className": "Script", "$properties": { "Source": "-- Empty on purpose: health is handled by the Sim module on the server.\n" } }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true,
+        "ClockTime": 16.6,
+        "GeographicLatitude": 52,
+        "Brightness": 2.2,
+        "Ambient": [0.1, 0.11, 0.13],
+        "OutdoorAmbient": [0.3, 0.33, 0.37],
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.25
+      },
+      "Atmosphere": { "$className": "Atmosphere", "$properties": { "Density": 0.36, "Offset": 0.1, "Haze": 2, "Glare": 0.2, "Color": [0.7, 0.74, 0.78], "Decay": [0.36, 0.4, 0.45] } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": -0.22, "Contrast": 0.12, "TintColor": [0.95, 0.98, 1] } },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.5, "Size": 30, "Threshold": 1.4 } },
+      "SunRays": { "$className": "SunRaysEffect", "$properties": { "Intensity": 0.06, "Spread": 0.7 } },
+      "Focus": { "$className": "DepthOfFieldEffect", "$properties": { "FarIntensity": 0.16, "NearIntensity": 0, "FocusDistance": 30, "InFocusRadius": 60 } }
+    },
+    "SoundService": { "$properties": { "RespectFilteringEnabled": true, "AmbientReverb": "Mountains" } }
+  }
+}
