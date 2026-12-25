@@ -17,6 +17,7 @@ function Load.load(name)
 		end }, { __index = function(_, key)
 			return roblox[key] or getfenv()[key]
 		end })
+		for _, key in { "Vector3", "Vector2", "CFrame", "Color3", "Enum", "Instance" } do env[key] = roblox[key] end
 		done[name] = luau.load(luau.compile(fs.readFile("src/shared/" .. name .. ".luau")), { debugName = name, environment = env })()
 	end
 	return done[name]
