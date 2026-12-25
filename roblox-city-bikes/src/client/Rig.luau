@@ -165,7 +165,7 @@ function Rig.add(hull, folder)
 		return
 	end
 	local rig = {
-		hull = hull, key = key, info = Bikes.info(key), folder = folder, pieces = {}, spin = 0, steer = 0, roll = 0, pitch = 0, speed = 0,
+		hull = hull, key = key, info = Bikes.info(key), folder = folder, pieces = {}, spin = 0, steer = 0, roll = 0, pitch = 0, speed = 0, ready = false,
 		trick = "", blend = 0, clock = math.random() * 10, last = hull.Position, yaw = 0, owner = hull:GetAttribute("Owner"),
 		item = Logic.vehicles[key],
 	}

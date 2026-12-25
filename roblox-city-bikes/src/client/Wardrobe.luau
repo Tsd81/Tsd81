@@ -154,7 +154,7 @@ function Wardrobe.dress(player)
 	end
 	Wardrobe.changed(player, character)
 end
-Wardrobe.changed = function() end
+Wardrobe.changed = function(...) end
 
 local function watch(player)
 	local function again()
