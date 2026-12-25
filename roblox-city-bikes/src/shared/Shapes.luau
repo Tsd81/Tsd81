@@ -438,40 +438,6 @@ function makers.sport(p, o)
 	return { front = P(FA, r), rear = P(RA, r), rearRadius = r, seat = P(-0.8, 3.12), grip = P(1.2, 3.18, 0.82), peg = P(-0.95, 1.75, 0.72), steer = { P(1.42, 3.25), P(1.65, 2.75) }, fender = P(-2.8, 2.75) }
 end
 
--- Standing scooter ------------------------------------------------------------------------------------------------------
-function makers.scooter(p, o)
-	local r = 0.62
-	local FA, RA = 2.0, -2.0
-	wheel(p, "rear", RA, r, r, { tyre = 0.4, disc = true, pieces = 16 })
-	wheel(p, "front", FA, r, r, { tyre = 0.4, disc = true, pieces = 16 })
-	p.box(0, 0.98, 0, 2.75, 0.4, 0.95, 0, "frame", "Metal")
-	p.box(0, 1.2, 0, 2.65, 0.06, 0.86, 0, "seat", "DiamondPlate")
-	for side = -1, 1, 2 do
-		p.box(0, 0.98, 0.49 * side, 2.5, 0.1, 0.05, 0, "accent", "Neon")
-		p.bar(P(-1.2, 0.98, 0.36 * side), P(RA, r, 0.36 * side), 0.13, 0.26, "body", "Metal")
-		p.tube(P(-1.75, 0.8, 0.3 * side), P(-1.3, 1.45, 0.3 * side), 0.2, "spring", "Metal")
-	end
-	p.bar(P(-1.25, 1.25), P(-1.95, 1.62), 0.8, 0.14, "body", "Metal")
-	p.box(-2.0, 1.5, 0, 0.1, 0.14, 0.5, 0, "tail", "Neon")
-	p.bar(P(1.25, 1.05), P(1.65, 1.5), 0.5, 0.36, "frame", "Metal")
-	p.group = "fork"
-	for side = -1, 1, 2 do
-		p.bar(P(FA, r, 0.34 * side), P(1.65, 1.5, 0.3 * side), 0.13, 0.26, "body", "Metal")
-		p.tube(P(FA - 0.1, r + 0.1, 0.42 * side), P(1.7, 1.55, 0.34 * side), 0.2, "spring", "Metal")
-	end
-	p.strip({ { 1.45, 1.35, 0.24 }, { 2.0, 1.42, 0.26 }, { 2.55, 1.1, 0.2 } }, 0.06, "body")
-	p.tube(P(1.65, 1.45), P(1.05, 4.5), 0.27, "fork", "Metal")
-	p.box(1.52, 2.35, 0, 0.3, 0.32, 0.36, -10, "dark")
-	p.box(1.7, 2.35, 0, 0.06, 0.24, 0.28, -10, "light", "Neon")
-	p.tube(P(1.05, 4.5, -1.15), P(1.05, 4.5, 1.15), 0.14, "fork", "Metal")
-	for side = -1, 1, 2 do
-		p.tube(P(1.05, 4.5, 0.75 * side), P(1.02, 4.5, 1.2 * side), 0.19, "rubber")
-	end
-	p.box(1.0, 4.62, 0, 0.3, 0.1, 0.4, -20, "screen", "Neon")
-	p.group = "body"
-	return { front = P(FA, r), rear = P(RA, r), rearRadius = r, stand = true, seat = P(-0.25, 1.24), grip = P(1.03, 4.55, 0.98), peg = P(-0.3, 1.24, 0.24), steer = { P(1.05, 4.4), P(1.65, 1.5) }, fender = P(-2.1, 1.5) }
-end
-
 -- Quad ---------------------------------------------------------------------------------------------------------------------
 function makers.quad(p, o)
 	local rf, rr = 1.02, 0.98
@@ -531,7 +497,7 @@ function Shapes.of(item)
 		piece.size *= k
 		piece.cframe = (piece.cframe - piece.cframe.Position) + piece.cframe.Position * k
 	end
-	local result = { pieces = pieces, scale = k, stand = points.stand, quad = points.quad, rearRadius = points.rearRadius * k, steer = { points.steer[1] * k, points.steer[2] * k } }
+	local result = { pieces = pieces, scale = k, quad = points.quad, rearRadius = points.rearRadius * k, steer = { points.steer[1] * k, points.steer[2] * k } }
 	for _, name in { "front", "rear", "seat", "grip", "peg", "fender" } do
 		result[name] = points[name] * k
 	end
@@ -542,28 +508,6 @@ function Shapes.of(item)
 	result.scrape = math.clamp(touch, 60, 80)
 	cache[item.key] = result
 	return result
-end
-
--- Factory colors for every zone; `paint` replaces some of them
-local rgb = Color3.fromRGB
-local fixed = {
-	rubber = rgb(24, 24, 26), dark = rgb(38, 40, 44), metal = rgb(158, 162, 168), engine = rgb(92, 96, 102), battery = rgb(30, 32, 36),
-	spring = rgb(214, 160, 40), light = rgb(255, 250, 232), tail = rgb(255, 36, 30), screen = rgb(90, 200, 255), glass = rgb(40, 48, 58), plate = rgb(238, 238, 240),
-}
-function Shapes.colors(item, paint)
-	local main = rgb(item.color[1], item.color[2], item.color[3])
-	local light = item.color[1] + item.color[2] + item.color[3] > 520
-	local colors = table.clone(fixed)
-	colors.body = main
-	colors.accent = if light then rgb(214, 40, 44) else rgb(240, 240, 242)
-	colors.frame = if item.shape == "light" then rgb(70, 74, 80) elseif item.shape == "scooter" then rgb(30, 32, 36) else rgb(52, 56, 62)
-	colors.seat = rgb(28, 28, 32)
-	colors.rims = if item.shape == "dirt" then rgb(34, 36, 40) else rgb(48, 50, 56)
-	colors.fork = if item.shape == "street" or item.shape == "sport" then rgb(196, 152, 60) else rgb(60, 64, 70)
-	for zone, color in paint or {} do
-		colors[zone] = color
-	end
-	return colors
 end
 
 return Shapes

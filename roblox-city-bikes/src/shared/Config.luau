@@ -7,11 +7,10 @@ Config.StudsPerKmh = 0.8 -- how many studs per second one km/h on the speedomete
 
 -- Vehicles ---------------------------------------------------------------------------
 -- speed: km/h as sold. accel: 1 = calm, 3 = brutal. grip: cornering. balance: how forgiving the wheelie is (1 = hard, 2 = easy).
--- shape picks the simple spare model: scooter, mini, light (e-moto), dirt, street, sport, supermoto, quad.
--- Every vehicle is sold black; Config.StockColors holds that look.
+-- shape picks the simple spare model: mini, light (e-moto), dirt, street, sport, supermoto, quad.
+-- Factory colors are in the module Colors.
 Config.Vehicles = {
 	{ key = "spark", name = "Tutto Spark 48", kind = "Electric", shape = "mini", price = 0, speed = 60, accel = 1.05, grip = 1.0, balance = 1.8, },
-	{ key = "g4", name = "Kuki G4 Scooter", kind = "Scooter", shape = "scooter", price = 1000, speed = 70, accel = 1.1, grip = 0.95, balance = 1.5, },
 	{ key = "gt54", name = "Riders GT-54", kind = "Electric", shape = "mini", price = 4000, speed = 79, accel = 1.2, grip = 1.0, balance = 1.7, },
 	{ key = "falcon", name = "79 Hawk", kind = "Electric", shape = "light", price = 8000, speed = 90, accel = 1.45, grip = 1.05, balance = 1.6, },
 	{ key = "lightbee", name = "Sirron Light B", kind = "Electric", shape = "light", price = 12000, speed = 75, accel = 1.4, grip = 1.15, balance = 1.75, },
@@ -33,7 +32,6 @@ Config.Vehicles = {
 	{ key = "raptor", name = "Yama Raider 700", kind = "ATV", shape = "quad", price = 65000, speed = 122, accel = 2.3, grip = 1.2, balance = 1.5, },
 }
 Config.Starter = "spark"
-Config.StockColors = { frame = { 34, 35, 39 }, body = { 18, 18, 21 }, seat = { 22, 22, 24 }, rims = { 24, 24, 27 }, fork = { 28, 28, 32 } }
 
 -- Upgrades: every vehicle has its own set. The cost is a share of the vehicle price, never below minCost.
 Config.Upgrades = {

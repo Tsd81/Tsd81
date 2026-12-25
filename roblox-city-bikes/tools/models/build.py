@@ -3,7 +3,7 @@ import sys, os, math, bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 from kit import *
-import fleet
+import fleet, colors
 OUT = os.environ.get("OUT", "/tmp/claude-0/-home-user/f79221c4-1717-582c-a912-e214f567edd7/scratchpad/shots")
 os.makedirs(OUT, exist_ok=True)
 LOOK = {  # colour, roughness, metallic
@@ -11,9 +11,12 @@ LOOK = {  # colour, roughness, metallic
  "dark": ((20,21,23), .55, .1), "rubber": ((12,12,12), .9, 0), "metal": ((170,172,178), .28, 1), "metal2": ((74,77,84), .42, .9), "disc": ((150,152,158), .3, 1),
  "glass": ((16,20,26), .06, .3), "white": ((232,234,238), .35, 0), "blue": ((20,60,235), .2, 0), "red": ((225,20,24), .2, 0), "wood": ((92,72,54), .9, 0), "leaf": ((70,112,46), .8, 0),
  "accent": ((196,150,60), .35, .8), "accent2": ((52,54,60), .4, .8), "light": ((235,240,250), .08, 0), "tail": ((190,10,14), .25, 0), "screen": ((30,60,90), .1, 0), "chrome": ((215,217,222), .12, 1)}
+LOOK.update({"side": LOOK["body"], "plate": ((238,240,243), .35, 0), "decal": ((60,63,69), .3, 0), "ink": ((16,16,18), .4, 0), "stitch": ((44,45,50), .8, 0)})
 def lin(c): return tuple(((x/255)/12.92 if x/255 <= .04045 else ((x/255+.055)/1.055)**2.4) for x in c) + (1,)
-def materials():
+def materials(key=None):
+    own = colors.STOCK.get(key, {})
     for z, (c, r, m) in LOOK.items():
+        if z in own: c = own[z]; m = 0 if z not in ("accent",) else m; r = .24 if z in ("body", "side", "frame", "decal", "fork", "rims") else r
         k = bpy.data.materials.new(z); k.use_nodes = True
         b = next(n for n in k.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         b.inputs["Base Color"].default_value = lin(c); b.inputs["Roughness"].default_value = r; b.inputs["Metallic"].default_value = m
@@ -31,7 +34,7 @@ def triangles():
     return n
 def scene(res=(1500, 1000), samples=48):
     s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.device = "CPU"
-    s.render.resolution_x, s.render.resolution_y = res; s.view_settings.view_transform = "AgX"; s.view_settings.exposure = .3
+    s.render.resolution_x, s.render.resolution_y = res; s.view_settings.view_transform = "Standard"; s.view_settings.exposure = -.45
     w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True
     bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs[0].default_value = (.86,.88,.92,1); bg.inputs[1].default_value = .9
     bpy.ops.mesh.primitive_plane_add(size=400); f = bpy.context.object
@@ -47,7 +50,7 @@ def camera(angle, dist=3.3, height=1.15, look=(0,.72,.56), lens=50):
 if __name__ == "__main__":
     for arg in sys.argv[1:]:
         key, *an = arg.split(":")
-        fleet.make(key); finish(); materials()
+        fleet.make(key); finish(); materials(key)
         t = triangles(); print(key, sum(t.values()), {"/".join(k): n for k, n in t.items() if n > 2500})
         q = float(os.environ.get("Q", 1)); scene((int(1500 * q), int(1000 * q)), int(os.environ.get("N", 32)))
         ln = [ob for ob, z, g in kit.pieces]

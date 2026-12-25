@@ -193,8 +193,6 @@ function Logic.chooseTire(profile, key)
 	local own, tire = profile.vehicles[profile.current], find(Config.TireTypes, key)
 	if not tire then
 		return false, "Unknown tires"
-	elseif vehicles[profile.current].kind == "Scooter" and key ~= "stock" then
-		return false, "The scooter only has its own tires"
 	end
 	if tire.price > 0 and not own.tires[key] then
 		if not pay(profile, tire.price) then

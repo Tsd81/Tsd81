@@ -348,3 +348,33 @@ def spring(a, b, r, turns=8, wire=.55, zone="accent"):
     d = (B - A) / np.linalg.norm(B - A); s = np.array((0, 0, 1.0)); u = np.cross(d, s); u /= np.linalg.norm(u); s = np.cross(u, d)
     k = 10 if D >= 1 else 6; n = turns * k
     tube([A + (B - A) * i / n + (u * math.cos(i / k * 2*math.pi) + s * math.sin(i / k * 2*math.pi)) * r for i in range(n + 1)], wire, zone, steps=1, sides=6 if D >= 1 else 4, smooth=False)
+
+# ---- Graphics that follow a curved panel ---------------------------------------------------------
+def _cat(p, t):
+    """Catmull-Rom through the points p at t from 0 to 1."""
+    p = np.array(p, float); n = len(p) - 1; x = min(max(t, 0), 1) * n; i = min(int(x), n - 1); x -= i
+    a, b, c, d = p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, n)]
+    return .5 * (2 * b + (c - a) * x + (2 * a - 5 * b + 4 * c - d) * x ** 2 + (3 * b - a - 3 * c + d) * x ** 3)
+def surface(rows, side=1, lift=.45):
+    """Point on a panel: u along the rows, v down across them, pushed outwards by `lift`."""
+    def at(u, v): f, y, x = _cat([_cat(r, u) for r in rows], v); return (f, y, (x + lift) * side)
+    return at
+def strip(at, line, zone="decal", thick=.3, nu=4):
+    """Ribbon on a surface; line = [(u, v0, v1), ...]."""
+    skin([[at(u, a + (b - a) * k) for u, a, b in line] for k in (0, .5, 1)], thick, zone, nu if D >= 1 else 2, 2 if D >= 1 else 1)
+SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+def number(at, text, u0, u1, v0, v1, zone="dark", flip=False, w=.27, slant=.05):
+    """Race number on a surface. flip: reads the right way on the side where u runs to the left."""
+    n = len(text); cell = 1 / n
+    for i, ch in enumerate(text):
+        def P(a, b):
+            q = (i + .1 + a * .8) * cell; q = 1 - q if flip else q
+            return at(u0 + (u1 - u0) * q + slant * (.5 - b) * (-1 if flip else 1) * abs(u1 - u0), v0 + (v1 - v0) * b)
+        W, H = w, w * .62
+        for s in SEG[ch]:
+            a0, a1, b0, b1 = {"a": (0, 1, 0, H), "g": (0, 1, .5 - H / 2, .5 + H / 2), "d": (0, 1, 1 - H, 1), "f": (0, W, 0, .5), "b": (1 - W, 1, 0, .5), "e": (0, W, .5, 1), "c": (1 - W, 1, .5, 1)}[s]
+            skin([[P(a0, b0), P(a1, b0)], [P(a0, b1), P(a1, b1)]], .4, zone, 1, 1)
+def screws(at, spots, r=.65):
+    for u, v in spots:
+        a, b = np.array(at(u, v)), np.array(at(min(u + .01, 1), v)); s = 1 if a[2] > 0 else -1
+        cyl(a - (0, 0, .4 * s), a + (0, 0, .35 * s), r, "metal", sides=10)

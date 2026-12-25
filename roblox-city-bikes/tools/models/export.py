@@ -82,7 +82,6 @@ def meta(key):
     for ob, z, g in kit.pieces: A.setdefault((g, z), []).append(world(ob, dg)[0])
     A = {k: np.concatenate(v_) for k, v_ in A.items()}
     if key in ("trx250", "banshee", "renegade", "raptor"): m["rake"] = 26; m["steer"] = pt(F[0] - 14, 60 + o.get("up", 0)); m["track"] = o.get("trackf", 50) * S * SCALE
-    elif key == "g4": m["steer"] = pt(F[0] - 13, 38); m["rake"] = 13
     else:
         from dirt import fork_line
         m["steer"] = pt(fork_line(F, m["rake"], top), top)
@@ -92,7 +91,6 @@ def meta(key):
         near = s[abs(s[:, 2] - at) < .35]; m["seat"] = (0, near[:, 1].max(), at); m["seatBack"] = (0, s[abs(s[:, 2] - (z0 + (z1 - z0) * .85)) < .4][:, 1].max(), z0 + (z1 - z0) * .85)
     else: m["seat"] = pt(R[0] + 42, 28.4); m["seatBack"] = m["seat"]
     if kit.marks["pegs"]: m["peg"] = pt(*kit.marks["pegs"][0])
-    elif key == "g4": m["peg"] = pt(R[0] + 40, 28.5, 5)
     else: m["peg"] = pt(o.get("pivot", (44, 30))[0] + 4, 27, 13)
     # lean back around the rear axle until something other than the wheel meets the road
     ax = np.array(pt(*R)); r = m["rearRadius"]; best = 90

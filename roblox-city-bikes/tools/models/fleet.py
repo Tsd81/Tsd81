@@ -6,7 +6,6 @@ MN = dict(R=(0, 26), F=(116, 26), pivot=(44, 30), rake=25, clamp=76, clampgap=13
 FLEET = {
   "spark": (dirt.mini, dict(MN)),
   "gt54": (dirt.mini, dict(MN, mag=True, up=2, F=(120, 26), rise=8)),
-  "g4": (dirt.scooter, dict(R=(0, 14), F=(108, 14))),
   "falcon": (dirt.light, dict(LT, wings=True, packfins=False)),
   "lightbee": (dirt.light, dict(LT)),
   "xxx": (dirt.light, dict(LT, F=(122, 31), fr=31, frim=23.4, rr=30.5, rrim=22.6, R=(0, 30.5), nose="plate", up=-1)),
