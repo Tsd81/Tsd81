@@ -12,6 +12,7 @@ local Scenery = require(script.Parent.Scenery)
 local Wardrobe = require(script.Parent.Wardrobe)
 local Interface = require(script.Parent.Interface)
 local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
 local Logic = require(Shared.Logic)
 local Bikes = require(Shared.Bikes)
 
@@ -27,6 +28,7 @@ end
 Ride.send, Interface.send = send, send
 Interface.touch = Ride.touch
 Interface.view, Ride.shop, Ride.menu = Ride.view, Interface.shop, Interface.toggle
+Interface.lift, Interface.trick, Ride.seen = Ride.lift, Ride.stunt, Interface.seen
 Interface.opened = function(on)
 	Ride.busy = on
 end
@@ -43,6 +45,15 @@ end
 
 local profile
 local down, told = false, false
+-- Being arrested: everything slows down and turns grey until the server puts the player in front of the dealership
+local arrested
+local function free()
+	if arrested then
+		arrested = nil
+		Scenery.pace = 1
+		Interface.free()
+	end
+end
 remotes:WaitForChild("Profile").OnClientEvent:Connect(function(data)
 	profile = data
 	Ride.refresh(data)
@@ -63,11 +74,20 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(kind, a, b, c, d, 
 	if kind == "ride" then
 		if a and a.Parent then
 			down = false
+			free()
 			Ride.done()
 			Ride.start(a, b)
 		end
 	elseif kind == "walk" then
+		down = false
+		free()
+		Ride.done()
 		Ride.stop()
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.PlatformStand = false
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
 	elseif kind == "crash" then
 		if b == player.UserId then
 			down = true
@@ -82,7 +102,10 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(kind, a, b, c, d, 
 	elseif kind == "cash" then
 		play("cash")
 	elseif kind == "busted" then
-		Interface.flash("BUSTED  -$" .. Logic.commas(a), Color3.fromRGB(236, 56, 52))
+		arrested = 0
+		Scenery.pace = 0.25
+		Interface.combo(0, 1, 0, "")
+		Interface.busted(a)
 	end
 end)
 
@@ -124,12 +147,17 @@ RunService.PreRender:Connect(function(dt)
 	dt = math.min(dt, 0.1)
 	local mine = Ride.mine
 	Rig.draw(dt, mine)
-	Ride.look(dt)
+	if arrested then
+		arrested += dt
+		Ride.arrest(dt, math.min(1, arrested / Config.Police.BustedSeconds))
+	else
+		Ride.look(dt)
+	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local place = if mine then mine.hull.Position elseif root then root.Position else eye()
 	Scenery.move(dt, os.clock(), eye(), place)
 	Scenery.time(dt)
-	Interface.ride(mine and mine.state, Ride.kmh, Ride.stats)
+	Interface.ride(mine and mine.state, Ride.kmh, Ride.lifted, Ride.trick)
 	Interface.goggles(if mine and Ride.first and profile then profile.goggles else nil)
 	slow += dt
 	if slow > 0.1 then
@@ -137,6 +165,7 @@ RunService.PreRender:Connect(function(dt)
 		local look = workspace.CurrentCamera.CFrame.LookVector
 		Interface.map(place, if mine then mine.state.yaw else math.atan2(-look.X, -look.Z), Scenery.units)
 		Interface.near(place)
-		Interface.layout(Ride.device, mine ~= nil, down)
+		local hull = bikes:FindFirstChild("Hull" .. player.UserId)
+		Interface.layout(Ride.device, mine ~= nil, down, if hull and not mine then (hull.Position - place).Magnitude else nil)
 	end
 end)

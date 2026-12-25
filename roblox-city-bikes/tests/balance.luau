@@ -21,13 +21,14 @@ local function ride(key, assist, delay, noise, level, seconds, style, trick)
 		rest -= dt
 		if s.pitch <= 0 then
 			run = 0
-			input.wheelie = rest <= 0
+			input.wheelie = rest <= 0 and not s.landed
+			s.landed = false
 			input.throttle, input.brake = 0.8, 0
 			input.trick = ""
 		else
 			run += dt
 			best = math.max(best, run)
-			input.wheelie = pitch < 25 and s.popped
+			input.wheelie = true
 			input.trick = if trick and run > 1 then trick else ""
 			local goal = if style == "scrape" then stats.scrape + 2 else Config.Wheelie.Balance
 			local ahead = pitch + turn * 0.25

@@ -14,13 +14,13 @@
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "Players": { "$properties": { "CharacterAutoLoads": true, "RespawnTime": 3 } },
     "StarterPlayer": {
-      "$properties": { "CameraMaxZoomDistance": 40, "CharacterWalkSpeed": 18, "CharacterUseJumpPower": false, "CharacterJumpHeight": 7.2 },
+      "$properties": { "CameraMaxZoomDistance": 40, "CharacterWalkSpeed": 18, "CharacterUseJumpPower": false, "CharacterJumpHeight": 7.2, "EnableMouseLockOption": false },
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     },
     "Lighting": {
       "$properties": {
-        "LightingStyle": "Realistic", "PrioritizeLightingQuality": true, "ClockTime": 14, "GeographicLatitude": 34, "Brightness": 2.6,
-        "Ambient": [0.27, 0.28, 0.31], "OutdoorAmbient": [0.46, 0.48, 0.52], "EnvironmentDiffuseScale": 1, "EnvironmentSpecularScale": 1, "GlobalShadows": true, "ShadowSoftness": 0.2
+        "LightingStyle": "Realistic", "PrioritizeLightingQuality": true, "ClockTime": 14, "GeographicLatitude": 34, "Brightness": 3, "ExposureCompensation": 0.25,
+        "Ambient": [0.46, 0.47, 0.5], "OutdoorAmbient": [0.62, 0.64, 0.68], "EnvironmentDiffuseScale": 1, "EnvironmentSpecularScale": 1, "GlobalShadows": true, "ShadowSoftness": 0.2
       },
       "Atmosphere": { "$className": "Atmosphere", "$properties": { "Density": 0.28, "Offset": 0.2, "Haze": 1.2, "Glare": 0.2, "Color": [0.78, 0.82, 0.88], "Decay": [0.5, 0.46, 0.42] } },
       "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": 0.08, "Contrast": 0.08 } },

@@ -55,7 +55,10 @@ end
 local heartbeat = H.signal()
 local fakeOs = setmetatable({ clock = function() return now end, time = function() return math.floor(now) + 1700000000 end }, { __index = os })
 local ground = { hit = true, slope = 0 }
+local marks = {}
 local space = setmetatable({}, { __index = function(_, key)
+	if key == "SetAttribute" then return function(_, name, value) marks[name] = value end end
+	if key == "GetAttribute" then return function(_, name) return marks[name] end end
 	if key == "Raycast" then
 		return function(_, from, way)
 			if ground.hit and from.Y >= 0 and from.Y + way.Y <= 0 then
@@ -154,21 +157,28 @@ end
 local function profile() return last("Profile", nil, ana)[1] end
 local bikes = Workspace.Bikes
 local function hull() return bikes:FindFirstChild("Hull11") end
-check("the player sits on the starter bike", hull() and hull():GetAttribute("Key") == Config.Starter and hull():GetAttribute("Riding") == true)
+check("the player starts on foot", hull() == nil and last("Effect", "walk", ana) ~= nil and last("Effect", "ride", ana) == nil)
+check("in front of the dealership on foot", math.abs(root.CFrame.Position.X - CityMap.Spawn.x) < 60 and math.abs(root.CFrame.Position.Z - CityMap.Spawn.z) < 5, tostring(root.CFrame.Position))
+local cashAtStart = profile().cash
+ask(ana, "choose", Config.Starter)
+check("the menu takes out the starter bike", hull() and hull():GetAttribute("Key") == Config.Starter and hull():GetAttribute("Riding") == true)
 check("in front of the dealership", hull() and math.abs(hull().CFrame.Position.X - CityMap.Spawn.x) < 60 and math.abs(hull().CFrame.Position.Z - CityMap.Spawn.z) < 5, hull() and tostring(hull().CFrame.Position))
-check("starts with no money", profile().cash == 0, profile().cash)
+check("starts with no money", cashAtStart == 0, cashAtStart)
 check("the client is told to ride", last("Effect", "ride", ana) ~= nil)
 
 -- Codes
 local total = 0
+local jackpot = "MARTINISTHEBEST"
+check("ten million", Config.Codes[jackpot] == 10000000 and Config.Codes.RESPECT == 100000 and Config.Codes.CLAUDEISTHEBEST == 50000)
 for code, cash in Config.Codes do
+	if code == jackpot then continue end -- at the end: with so much money the shop checks mean nothing
 	ask(ana, "code", string.lower(code))
 	total += cash
 	check("code " .. code, profile().cash == total, profile().cash)
 	ask(ana, "code", code)
 	check("code only once " .. code, profile().cash == total and last("Notice")[1] == "warn", profile().cash)
 end
-ask(ana, "code", "Claude above  everything")
+ask(ana, "code", "Claude is  the best")
 check("spaces do not cheat a code", last("Notice")[1] == "warn")
 ask(ana, "code", "NOPE")
 check("a wrong code says so", last("Notice")[1] == "warn")
@@ -323,15 +333,70 @@ Police.start((function() for _ = 1, 200 do now += 0.1; hull().CFrame = C.new(0, 
 for _ = 1, 600 do
 	now += 0.1
 	hull().CFrame = C.new(0, 1.2, 0); hull().AssemblyLinearVelocity = V.zero
+	money = ana.folder.Cash.Value
 	heartbeat.fire(0.1)
 	if last("Effect", "busted") then break end
 end
 local busted = last("Effect", "busted")
 check("standing still gets arrested", busted ~= nil)
-check("the fine is small", busted and busted[2] <= Config.Police.FineMax[5] and busted[2] > 0, busted and busted[2])
-check("and it starts again at the station", math.abs(hull().CFrame.Position.X - CityMap.Station.x) < 40, tostring(hull().CFrame.Position))
--- Escaping pays
+check("the fine is $25", busted and busted[2] == 25 and ana.folder.Cash.Value == money - 25, busted and busted[2])
+check("everything stands still", hull().Anchored == true)
+ask(ana, "choose", "varg")
+check("no buttons while busted", last("Effect", "ride") == nil)
+for _ = 1, 40 do now += 0.1; heartbeat.fire(0.1); due() end
+check("then on foot at the dealership", hull() == nil and math.abs(root.CFrame.Position.X - CityMap.Spawn.x) < 60 and math.abs(root.CFrame.Position.Z - CityMap.Spawn.z) < 5 and root.Anchored == false, tostring(root.CFrame.Position))
+
+-- A fall in a chase: up on the feet, the officers get out and run
+local function chased(level)
+	calm()
+	ask(ana, "level", level or "easy")
+	ask(ana, "choose", "varg")
+	check("back on the bike", hull() ~= nil and hull():GetAttribute("Riding") == true)
+	for _ = 1, 300 do
+		now += 0.1; hull().CFrame = C.new(0, 1.2, 0); hull().AssemblyLinearVelocity = V.new(0, 0, -80)
+		if Police.units[1] and not Police.units[1].target then Police.units[1].x, Police.units[1].z = 30, 0 end
+		heartbeat.fire(0.1)
+		if Police.units[1] and Police.units[1].target then return true end
+	end
+	return false
+end
+check("a chase starts", chased())
+root.CFrame = C.new(0, 3, 0)
+ask(ana, "crash", "wall")
+hull().AssemblyLinearVelocity = V.zero
+money = ana.folder.Cash.Value
+local ran, caughtAt = false, nil
+for i = 1, 400 do
+	now += 0.1; heartbeat.fire(0.1); due()
+	for _, u in Police.units do if u.out then ran = true end end
+	if i == 20 then check("the rider stands up on foot", hull():GetAttribute("Riding") == false and last("Effect", "walk") ~= nil) end
+	if last("Effect", "busted") then caughtAt = i / 10 break end
+end
+check("officers get out and run", ran)
+check("and catch a player who stands still", caughtAt ~= nil and caughtAt > 2.5, caughtAt)
+check("with the same fine", ana.folder.Cash.Value == money - 25)
+for _ = 1, 40 do now += 0.1; heartbeat.fire(0.1); due() end
+check("on foot again", hull() == nil)
+-- Running back to the bike
+check("another chase", chased())
+root.CFrame = C.new(0, 3, 0)
+ask(ana, "crash", "wall")
+hull().AssemblyLinearVelocity = V.zero
+for _ = 1, 18 do now += 0.1; heartbeat.fire(0.1); due() end
+root.CFrame = C.new(hull().CFrame.Position + V.new(3, 2, 0))
+ask(ana, "mount")
+check("gets back on the bike in a chase", hull():GetAttribute("Riding") == true and hull():GetAttribute("Down") == false and hull().Anchored == false)
+for _ = 1, 100 do
+	now += 0.1; hull().CFrame = C.new(400, 1.2, 0); hull().AssemblyLinearVelocity = V.new(0, 0, -80); heartbeat.fire(0.1)
+end
+local outside = 0
+for _, u in Police.units do if u.out then outside += 1 end end
+check("and the officers go back too", outside == 0, outside)
+check("the feed fits one message", buffer.len(Police.pack(0, 0)) % Police.UNIT == 0 and 50 * Police.UNIT <= 900)
+
+-- Escaping pays by stars
 calm()
+for stars, pay in { 50, 100, 250, 500, 1000 } do check("escape reward " .. stars, Config.Police.EscapeBonus[stars] == pay) end
 hull().CFrame = C.new(0, 1.2, 0)
 for _ = 1, 300 do
 	now += 0.1; hull().CFrame = C.new(0, 1.2, 0); hull().AssemblyLinearVelocity = V.new(0, 0, -80)
@@ -351,7 +416,7 @@ for _ = 1, 400 do
 	for _, item in sent do if item.event == "Notice" and string.find(item.args[2], "escaped") then out = item.args[2] end end
 	if out then break end
 end
-check("escaping pays the bonus", out ~= nil and ana.folder.Cash.Value - money >= Config.Police.EscapeBonus[1], out)
+check("escaping pays the bonus", out ~= nil and ana.folder.Cash.Value - money == Config.Police.EscapeBonus[1], out)
 
 -- Robux
 local product = Config.Products[2]
@@ -363,6 +428,12 @@ check("only once", Market.ProcessReceipt(receipt) == E.PurchaseGranted and ana.f
 check("nobody online: later", Market.ProcessReceipt({ PlayerId = 99, ProductId = product.id, PurchaseId = "x" }) == E.NotProcessedYet)
 Market.PromptGamePassPurchaseFinished.fire(ana, Config.Passes[1].id, true)
 check("a pass works at once", profile().passes[Config.Passes[1].key] == true)
+
+money = ana.folder.Cash.Value
+ask(ana, "code", "Martin is the best")
+check("the ten million code", ana.folder.Cash.Value == money + 10000000)
+ask(ana, "code", "Martin is the best")
+check("only once", ana.folder.Cash.Value == money + 10000000)
 
 -- Leaving saves, and coming back finds it all
 money = ana.folder.Cash.Value

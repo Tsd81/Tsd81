@@ -18,9 +18,12 @@ local UP = Vector3.yAxis
 local K, B = Enum.KeyCode, Enum.UserInputType
 local player = Players.LocalPlayer
 
-Ride.touch = { left = false, right = false, gas = false, brake = false, wheelie = false, drift = false, boost = false, trick = "" } -- set by the screen
+Ride.touch = { left = false, right = false, gas = false, brake = false, drift = false, boost = false } -- set by the screen
 Ride.mine = nil -- { hull, state, trick, lights } while riding
 Ride.first = false -- first person
+Ride.lifted = false -- one press lifts the front wheel, the next one brings it down
+Ride.trick = "" -- one press starts a trick, the same button ends it
+Ride.slow = false -- being arrested: the camera takes over
 Ride.busy = false -- a window is open: no driving
 Ride.kmh = 0
 Ride.stats = nil
@@ -62,6 +65,7 @@ function Ride.start(newHull, frame)
 	state = Motion.new(math.atan2(-look.X, -look.Z))
 	normal, vertical, crashed = UP, 0, false
 	input.trick = ""
+	Ride.lifted, Ride.trick, Ride.slow = false, "", false
 	camYaw, camPos = state.yaw, nil
 	hull.Align.Enabled = true
 	hull.CFrame = frame
@@ -70,9 +74,36 @@ function Ride.start(newHull, frame)
 	GuiService.TouchControlsEnabled = false
 end
 
+local hiddenParts, hiddenAt = {}, 0
+local function hideHead(on)
+	local character = player.Character
+	if on and character then
+		-- Helmets change now and then; the default camera script fights back every frame
+		if os.clock() - hiddenAt > 0.5 then
+			hiddenAt = os.clock()
+			for _, item in character:GetDescendants() do
+				if item:IsA("BasePart") and (item.Name == "Head" or item.Name == "Gear" or item:FindFirstAncestorOfClass("Accessory")) then
+					hiddenParts[item] = true
+				end
+			end
+		end
+		for item in hiddenParts do
+			item.LocalTransparencyModifier = 1
+		end
+	elseif next(hiddenParts) then
+		for item in hiddenParts do
+			item.LocalTransparencyModifier = 0
+		end
+		table.clear(hiddenParts)
+		hiddenAt = 0
+	end
+end
+
 function Ride.stop()
 	Ride.mine, state = nil, nil
 	Ride.kmh = 0
+	Ride.lifted, Ride.trick, Ride.slow = false, "", false
+	hideHead(false)
 	GuiService.TouchControlsEnabled = true
 	local character = player.Character
 	local camera = workspace.CurrentCamera
@@ -88,6 +119,7 @@ function Ride.crash(velocity)
 	crashed = true
 	Ride.mine = nil
 	state = nil
+	Ride.lifted, Ride.trick = false, ""
 	Ride.kmh = 0
 	shake = 1
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -140,23 +172,25 @@ local function readButtons()
 	input.brake = math.max(if key(K.S, K.Down) or touch.brake then 1 else 0, if usePad then left else 0)
 	local steer = (if key(K.D, K.Right) or touch.right then 1 else 0) - (if key(K.A, K.Left) or touch.left then 1 else 0)
 	input.steer = math.clamp(steer + (if usePad then stickX else 0), -1, 1)
-	input.wheelie = key(K.LeftShift, K.RightShift) or touch.wheelie or button(K.ButtonA)
+	input.wheelie = Ride.lifted
 	input.drift = key(K.Space) or touch.drift or button(K.ButtonB)
 	input.stoppie = key(K.Q) or button(K.ButtonR1)
 	input.boost = key(K.F) or touch.boost or button(K.ButtonX)
-	local trick = touch.trick
-	for index, code in TRICK_KEYS do
-		if key(code) then
-			trick = Config.Tricks[index].key
-		end
-	end
-	for index, code in PAD_TRICKS do
-		if button(code) then
-			trick = Config.Tricks[index + (if button(K.ButtonL1) then 4 else 0)].key
-		end
-	end
-	return trick
 end
+
+function Ride.lift()
+	if state and not crashed then
+		Ride.lifted = not Ride.lifted
+	end
+end
+
+function Ride.stunt(key)
+	if state and not crashed then
+		Ride.trick = if Ride.trick == key then "" else key
+	end
+end
+
+local LIFT = { K.LeftControl, K.RightControl, K.LeftShift, K.RightShift, K.ButtonA }
 
 local function pressed(item, used)
 	local kind = item.UserInputType
@@ -176,7 +210,26 @@ local function pressed(item, used)
 		Ride.menu()
 		return
 	end
-	if used or Ride.busy or GuiService.MenuIsOpen then
+	if code == K.M and not GuiService.MenuIsOpen then
+		Ride.menu()
+		return
+	end
+	if Ride.busy or GuiService.MenuIsOpen then
+		return
+	end
+	-- Roblox uses some of these keys itself, on the bike they always belong to the bike
+	if table.find(LIFT, code) then
+		Ride.lift()
+		return
+	end
+	local cross = table.find(PAD_TRICKS, code)
+	local number = if cross then cross + (if pad[K.ButtonL1] then 4 else 0) else table.find(TRICK_KEYS, code) or 0
+	local trick = Config.Tricks[number]
+	if trick then
+		Ride.stunt(trick.key)
+		return
+	end
+	if used then
 		return
 	end
 	if code == K.E or code == K.ButtonY then
@@ -192,10 +245,22 @@ local function pressed(item, used)
 	end
 end
 
+-- Views of the camera: distance, height of the look, turn around the bike
+local VIEWS = {
+	{ name = "NORMAL", away = 14.5, tilt = -0.2, turn = 0 },
+	{ name = "FAR", away = 27, tilt = -0.27, turn = 0 },
+	{ name = "SIDE", away = 13, tilt = -0.08, turn = math.pi / 2 },
+	{ name = "FIRST PERSON", first = true },
+	{ name = "NEAR", away = 9.5, tilt = -0.14, turn = 0 },
+}
+local view = VIEWS[1]
 function Ride.view()
-	Ride.first = not Ride.first
+	view = VIEWS[(table.find(VIEWS, view) or 0) % #VIEWS + 1]
+	Ride.first = view.first == true
 	orbitX, orbitY = 0, 0
+	Ride.seen(view.name)
 end
+Ride.seen = function(...) end
 
 function Ride.lamp()
 	lights = not lights
@@ -288,8 +353,8 @@ local function traffic(at, velocity)
 end
 
 function Ride.step(dt)
-	local trick = readButtons()
-	if not state or crashed or not hull or not hull.Parent or not Ride.stats then
+	readButtons()
+	if not state or crashed or Ride.slow or not hull or not hull.Parent or not Ride.stats then
 		return
 	end
 	dt = math.min(dt, 1 / 20)
@@ -342,7 +407,10 @@ function Ride.step(dt)
 
 	-- Tricks need some speed
 	local fast = math.abs(state.speed) / STUDS >= Config.TrickMinSpeed
-	trick = if fast and not state.stoppie then trick else ""
+	if not fast or state.stoppie then
+		Ride.trick = ""
+	end
+	local trick = Ride.trick
 	if trick ~= input.trick then
 		input.trick = trick
 		Ride.mine.trick = trick
@@ -355,6 +423,10 @@ function Ride.step(dt)
 	if Motion.step(state, input, ground, stats, options, dt) == "loop" then
 		fall("loop")
 		return
+	end
+	if state.landed then
+		Ride.lifted = false
+		state.landed = false
 	end
 
 	local frame = Motion.frame(state, normal)
@@ -418,31 +490,6 @@ function Ride.step(dt)
 end
 
 -- Camera: every frame ------------------------------------------------------------------------------------------------
-local hiddenParts, hiddenAt = {}, 0
-local function hideHead(on)
-	local character = player.Character
-	if on and character then
-		-- Helmets change now and then; the default camera script fights back every frame
-		if os.clock() - hiddenAt > 0.5 then
-			hiddenAt = os.clock()
-			for _, item in character:GetDescendants() do
-				if item:IsA("BasePart") and (item.Name == "Head" or item.Name == "Gear" or item:FindFirstAncestorOfClass("Accessory")) then
-					hiddenParts[item] = true
-				end
-			end
-		end
-		for item in hiddenParts do
-			item.LocalTransparencyModifier = 1
-		end
-	elseif next(hiddenParts) then
-		for item in hiddenParts do
-			item.LocalTransparencyModifier = 0
-		end
-		table.clear(hiddenParts)
-		hiddenAt = 0
-	end
-end
-
 function Ride.look(dt)
 	local camera = workspace.CurrentCamera
 	if not state and not crashed then
@@ -450,6 +497,9 @@ function Ride.look(dt)
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+	if Ride.slow then
+		return
+	end
 	if lookX ~= 0 or lookY ~= 0 then
 		orbitX -= lookX * dt * 2.6
 		orbitY = math.clamp(orbitY - lookY * dt * 1.6, -0.35, 1.1)
@@ -487,8 +537,9 @@ function Ride.look(dt)
 		return
 	end
 	camPos = if camPos and (camPos - target).Magnitude < 60 then camPos:Lerp(target, math.min(1, dt * 18)) else target
-	local away = 14.5 + math.min(5, kmh / 40)
-	local turn = A(0, camYaw + orbitX, 0) * A(-0.2 - orbitY, 0, 0)
+	local look = if view.first then VIEWS[1] else view
+	local away = look.away + math.min(5, kmh / 40)
+	local turn = A(0, camYaw + look.turn + orbitX, 0) * A(look.tilt - orbitY, 0, 0)
 	local offset = turn * V(0, 0, away)
 	local hit = workspace:Raycast(camPos, offset, rays)
 	if hit then
@@ -496,6 +547,33 @@ function Ride.look(dt)
 	end
 	camera.CFrame = CFrame.lookAt(camPos + offset, camPos) * jolt
 	camera.Focus = C(camPos)
+end
+
+-- Caught: a slow turn around the player, closer and closer. part: 0..1
+local arrest = 0
+function Ride.arrest(dt, part)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	if not Ride.slow then
+		Ride.slow = true
+		local look = workspace.CurrentCamera.CFrame.LookVector
+		arrest = math.atan2(-look.X, -look.Z)
+	end
+	arrest += dt * 0.12
+	hideHead(false)
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	local target = root.Position + V(0, 1, 0)
+	local offset = A(0, arrest, 0) * A(-0.22, 0, 0) * V(0, 0, 13 - 4 * part)
+	local hit = workspace:Raycast(target, offset, rays)
+	if hit then
+		offset = offset.Unit * math.max(2.5, (hit.Position - target).Magnitude - 0.6)
+	end
+	camera.CFrame = CFrame.lookAt(target + offset, target) * A(0, 0, 0.05 * part)
+	camera.Focus = C(target)
+	camera.FieldOfView = 66 - 12 * part
 end
 
 function Ride.done()

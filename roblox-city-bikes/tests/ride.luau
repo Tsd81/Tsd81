@@ -41,7 +41,7 @@ function uis:IsMouseButtonPressed() return false end
 local root = { AssemblyLinearVelocity = V.zero, AssemblyAngularVelocity = V.zero, Position = V.zero }
 local character = {}
 function character:FindFirstChild(name) return if name == "HumanoidRootPart" then root elseif name == "Head" then { Position = V.new(0, 5, 0) } else nil end
-function character:FindFirstChildOfClass() return {} end
+function character:FindFirstChildOfClass() return { ChangeState = function() end } end
 function character:GetDescendants() return {} end
 local scenery = { cars = {} }
 local shared = setmetatable({}, { __index = function(_, k) return "shared/" .. k end })
@@ -95,6 +95,7 @@ local function start(key, up)
 	Ride.done()
 	Ride.start(hull, hull.CFrame)
 end
+local function tap(name) uis.InputBegan.fire({ KeyCode = Enum.KeyCode[name], UserInputType = Enum.UserInputType.Keyboard }, false) end
 local low, high = 0, 0
 local function run(seconds, each)
 	low, high = math.huge, -math.huge
@@ -157,30 +158,75 @@ run(6)
 check("a ramp makes the bike fly", high > 4, high)
 check("and it lands well", not got("crash"), sent[1] and sent[1][2])
 
+for _, item in Config.Vehicles do
+	start(item.key)
+	keys.W = true
+	run(3)
+	tap("LeftControl")
+	local best, air, top = 0, 0, 0
+	run(8, function()
+		local s = Ride.mine and Ride.mine.state
+		if s then
+			keys.W = s.pitch < 60 -- on and off the gas, nothing else
+			best = math.max(best, s.pitch)
+			if s.pitch > 22 then air += 1 / 60 end
+		end
+	end)
+	check(item.key .. " wheelie stays up after one press", best > 45 and air > 6.5 and not got("crash"), best .. " " .. air)
+	tap("One")
+	run(0.5)
+	check(item.key .. " one press starts a trick", got("trick", "onehand") and Ride.trick == "onehand")
+	run(1.5, function() keys.W = Ride.mine ~= nil and Ride.mine.state.pitch < 58 end)
+	check(item.key .. " and it goes on", Ride.trick == "onehand")
+	tap("Four")
+	run(0.1)
+	check(item.key .. " another key changes it", got("trick", "legout") and Ride.trick == "legout")
+	tap("Four")
+	run(0.1)
+	check(item.key .. " the same key stops it", got("trick", "") and Ride.trick == "")
+	local state = Ride.mine.state
+	local from, fastest, last, seconds = state.pitch, 0, state.pitch, 0
+	tap("LeftControl")
+	keys.W = true
+	run(3, function()
+		if state.pitch > 0 then seconds += 1 / 60 end
+		fastest = math.max(fastest, last - state.pitch); last = state.pitch
+	end)
+	check(item.key .. " Ctrl again brings the front down", state.pitch == 0 and not Ride.lifted and not got("crash"), state.pitch)
+	check(item.key .. " smoothly", seconds > 0.35 and seconds < 1.8 and fastest * 60 < 155, seconds .. " s, fastest " .. fastest * 60)
+	tap("LeftShift")
+	run(1)
+	check(item.key .. " Shift works too", state.pitch > 20, state.pitch)
+	-- Turning on the rear wheel: leans over, a wide arc
+	run(2, function() keys.W = state.pitch < 55 end)
+	local yaw, tilt = state.yaw, 0
+	keys.D = true
+	run(2, function() keys.W = state.pitch < 55; tilt = math.max(tilt, math.abs(state.roll)) end)
+	keys.D = false
+	local turned = math.deg(yaw - state.yaw)
+	check(item.key .. " turns right in a wheelie", turned > 5 and turned < 120 and state.pitch > 15, turned .. " degrees, pitch " .. state.pitch)
+	if not bikes.info(item.key).track then check(item.key .. " by leaning", tilt > 12 and tilt < 32, tilt) end
+end
 start("xxx")
 keys.W = true
 run(3)
-keys.LeftShift = true
-local best, air = 0, 0
-run(0.6)
-keys.LeftShift = false
-run(8, function()
-	local s = Ride.mine and Ride.mine.state
-	if s then
-		keys.W = s.pitch + s.turn * 0.2 < 58
-		keys.One = s.pitch > 40
-		best = math.max(best, s.pitch)
-		if s.pitch > 22 then air += 1 / 60 end
-	end
-end)
-check("wheelie goes up and is held", best > 45 and air > 6, best .. " " .. air)
-check("a trick is sent in the wheelie", got("trick", "onehand"))
+tap("RightControl")
+run(16)
+check("too much gas on the fender goes over backwards", got("crash", "loop"))
 start("xxx")
 keys.W = true
 run(3)
-keys.LeftShift = true
-run(6)
-check("too much gas goes over backwards", got("crash", "loop"))
+tap("LeftControl")
+run(1.5)
+keys.W, keys.S = false, true
+run(1.2)
+check("the rear brake brings it down", Ride.mine.state.pitch < 9, Ride.mine.state.pitch)
+local seen = {}
+Ride.seen = function(name) table.insert(seen, name) end
+for _ = 1, 5 do Ride.view(); run(0.2) end
+check("the camera button goes round all views", #seen == 5 and seen[5] == "NORMAL" and table.find(seen, "FIRST PERSON") ~= nil, table.concat(seen, ","))
+Ride.arrest(1 / 60, 0.5)
+check("the arrest camera takes over", Ride.slow == true)
 
 start("mt07")
 keys.W = true

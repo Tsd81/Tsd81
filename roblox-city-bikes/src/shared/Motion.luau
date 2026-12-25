@@ -12,6 +12,7 @@ function Motion.new(yaw)
 	return {
 		yaw = yaw or 0, speed = 0, side = 0, -- side: sliding to the right
 		pitch = 0, turn = 0, roll = 0, steer = 0, rate = 0,
+		aim = 0, clock = 0, lifted = false, landed = false, fender = 0, pull = 0, -- wheelie: wanted angle, seconds on the fender with gas, body thrown back
 		boost = 1, boosting = false, air = 0, grounded = true, stoppie = false, scraping = false, drift = false, brake = 0, throttle = 0,
 	}
 end
@@ -22,6 +23,7 @@ end
 
 -- input: throttle, brake (0..1), steer (-1 left .. 1 right), wheelie, stoppie, drift, boost (booleans), trick (key or "")
 -- ground: { hit, slope } where slope is the climb in degrees. Returns "loop" when the bike goes over backwards.
+-- input.wheelie stays true from the press that lifts the front to the press that brings it down.
 function Motion.step(s, input, ground, stats, options, dt)
 	local kmh = math.abs(s.speed) / STUDS
 	local throttle, brake = input.throttle, input.brake
@@ -52,7 +54,18 @@ function Motion.step(s, input, ground, stats, options, dt)
 	if not ground.hit then
 		wanted *= 0.25
 	end
-	s.rate += (wanted - s.rate) * math.min(1, dt * 9)
+	-- On the rear wheel there is no front tire to steer with: the bike leans over first and the lean turns it
+	local rear = ground.hit and s.pitch > 15 and s.speed > 2
+	if rear and not options.quad then
+		local goal = s.steer * W.LeanMax * math.min(1, kmh / 25)
+		s.tip = (s.tip or 0) + (W.LeanSpeed ^ 2 * (goal - s.roll) - 2 * W.LeanSpeed * (s.tip or 0)) * dt
+		s.roll += s.tip * dt
+		wanted = -math.tan(math.rad(s.roll)) * W.LeanTurn / math.max(math.abs(s.speed), 20)
+		s.rate += (wanted - s.rate) * math.min(1, dt * 6)
+	else
+		s.tip = 0
+		s.rate += (wanted * (if rear then 0.6 else 1) - s.rate) * math.min(1, dt * (if rear then 4 else 9))
+	end
 	local turned = s.rate * dt
 	s.yaw += turned
 
@@ -114,44 +127,101 @@ function Motion.step(s, input, ground, stats, options, dt)
 		-- In the air the gas lifts the nose and the brake lowers it
 		s.turn += ((throttle - brake) * 110 - s.turn * 1.6 - s.pitch * 1.2) * dt
 		s.pitch = math.clamp(s.pitch + s.turn * dt, -70, 80)
+		s.aim = math.max(0, s.pitch)
 	else
-		if input.wheelie and s.pitch < 12 and kmh > W.MinSpeed and not s.popped then
-			s.turn = math.max(s.turn, W.Pop * (0.85 + 0.1 * stats.accel))
-			s.popped = true
+		s.clock += dt
+		s.landed = false
+		if input.wheelie and not s.lifted and s.speed > W.MinSpeed * STUDS and brake < 0.3 then
+			s.lifted = true
+			s.aim = math.max(s.pitch, 16)
+			s.fender = 0
+			if not options.assist then
+				s.turn = math.max(s.turn, W.Pop * (0.85 + 0.1 * stats.accel))
+			end
 		end
-		if not input.wheelie then
-			s.popped = false
-		end
-		if s.pitch > 0 or s.turn > 0 then
+		-- The rider throws the body back to lift the front and then moves to the balance point
+		local thrown = if input.wheelie and s.lifted and s.pitch < 32 then 1 else 0
+		s.pull += (thrown - s.pull) * math.min(1, dt * 7)
+		if s.pitch > 0 or s.turn > 0 or (s.lifted and input.wheelie) then
 			local hard = if input.trick ~= "" then 1 / Config.TrickBalance else 1
-			-- Holding the wheelie button is the rider leaning back
-			local pull = if input.wheelie then 0.45 else 0
-			s.pitch, s.turn = Logic.balance(s.pitch, s.turn, throttle, brake, pull, kmh, stats, hard, options.assist, dt)
+			local over = stats.scrape + W.LoopOver
+			if options.assist then
+				s.pitch, s.turn = Logic.guide(s.pitch, s.turn, Motion.aim(s, input, throttle, brake, kmh, stats, hard, dt), stats, dt)
+				if not input.wheelie and s.pitch < 14 then
+					s.turn = math.max(s.turn, -38) -- set down softly
+				end
+			else
+				local pull = if input.wheelie and s.pitch < 35 then 0.45 else 0
+				local down = if input.wheelie then brake else math.max(brake, 0.6)
+				-- Hanging far to one side pulls the front down
+				s.turn -= math.max(0, math.abs(s.roll) - W.LeanSafe) * 5 * dt
+				s.pitch, s.turn = Logic.balance(s.pitch, s.turn, if input.wheelie then throttle else 0, down, pull, kmh, stats, hard, dt)
+			end
 			if s.pitch >= stats.scrape - 0.5 then
 				s.scraping = kmh > 5
 				s.speed = math.max(0, s.speed - 5 * dt)
 			end
-			if s.pitch > stats.scrape + W.LoopOver then
+			if s.pitch > over then
 				event = "loop"
 			elseif s.pitch <= 0 then
-				s.pitch, s.turn = 0, 0
+				s.landed, s.lifted = true, false
+				s.pitch, s.turn, s.aim, s.pull = 0, 0, 0, 0
 			end
-		elseif s.pitch < 0 then
+		elseif not input.wheelie then
+			s.lifted = false
+		end
+		if s.pitch < 0 then
 			s.pitch = math.min(0, s.pitch + 160 * dt)
 			s.turn = 0
 		end
 	end
 
 	-- Leaning into the corner
-	local lean = math.deg(math.atan2(-s.rate * s.speed, M.LeanGravity))
-	lean = math.clamp(lean, -M.LeanMax, M.LeanMax)
-	if options.quad then
-		lean = math.clamp(-lean * 0.15, -6, 6)
-	elseif s.pitch > 15 then
-		lean *= 0.5
+	if not (rear and not options.quad) then
+		local lean = math.deg(math.atan2(-s.rate * s.speed, M.LeanGravity))
+		lean = math.clamp(lean, -M.LeanMax, M.LeanMax)
+		if options.quad then
+			lean = math.clamp(-lean * 0.15, -6, 6)
+		end
+		s.roll += (lean - s.roll) * math.min(1, dt * 7)
 	end
-	s.roll += (lean - s.roll) * math.min(1, dt * 7)
 	return event
+end
+
+-- Balance help: the angle the rider wants to hold, from the gas and the rear brake
+function Motion.aim(s, input, throttle, brake, kmh, stats, hard, dt)
+	local top = stats.scrape + 1.5
+	if not input.wheelie then
+		s.fender = 0
+		s.aim = math.max(-8, math.min(s.aim, s.pitch + 4) - 95 * dt)
+		return s.aim
+	end
+	local rate
+	if kmh < W.MinSpeed then
+		rate = -60
+	elseif brake > 0.1 then
+		rate = -W.BrakeSink * brake
+	elseif throttle > 0.3 then
+		rate = if s.aim < W.Hold then W.RiseFast else W.RiseSlow * throttle
+	else
+		rate = -W.Sink
+	end
+	-- Hanging far to one side costs height
+	rate -= math.max(0, math.abs(s.roll) - W.LeanSafe) * 2.4
+	s.aim = math.clamp(s.aim + rate * dt, -8, top)
+	if s.aim < 12 and rate < 0 then
+		s.aim = math.max(-8, s.aim - 40 * dt)
+	end
+	if s.pitch >= stats.scrape - 0.5 and throttle > 0.3 then
+		s.fender += dt
+		if s.fender > W.FenderSeconds then
+			return top + W.LoopOver + 25
+		end
+	else
+		s.fender = math.max(0, s.fender - dt * 2)
+	end
+	local calm = if s.aim > 25 then 1 else 0
+	return s.aim + (math.sin(s.clock * 1.9) + 0.6 * math.sin(s.clock * 3.1 + 1)) * W.Sway * hard * calm * (if s.aim >= top - 1 then 0.2 else 1)
 end
 
 -- The way the bike looks along the ground. normal: of the ground.

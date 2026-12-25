@@ -113,6 +113,25 @@ local function rootOf(player)
 	return character and character:FindFirstChild("HumanoidRootPart")
 end
 
+-- Feet on the ground: controls and collisions of a walking player
+local function onFeet(player)
+	local character, root = player.Character, rootOf(player)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid then
+		return
+	end
+	for _, item in character:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.CollisionGroup = "Walker"
+			item.Massless = false
+		end
+	end
+	root.Anchored = false
+	humanoid.PlatformStand = false
+	humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	return root
+end
+
 -- Where the player is: on the bike or on foot
 local function placeOf(player)
 	local session = sessions[player]
@@ -277,7 +296,7 @@ local function standUp(player, speed)
 	if root and humanoid then
 		setGroup(character, "Walker", false)
 		if not speed then
-			humanoid.PlatformStand = false
+			onFeet(player)
 			if hull then
 				local frame = flat(hull.CFrame)
 				root.CFrame = frame * C(-3.5, 2.4, 0)
@@ -285,9 +304,25 @@ local function standUp(player, speed)
 				hull.Anchored = true
 				hull.CFrame = onFloor(frame, hull.Size.Y / 2)
 			end
-			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end
 	end
+end
+
+-- Puts a player on foot at a place; the bike goes back to the garage (MENU takes it out again)
+local function placeOnFoot(player, frame)
+	local session = sessions[player]
+	if session.riding then
+		standUp(player)
+	end
+	clearBike(session)
+	session.down, session.trick = false, ""
+	session.combo = Logic.newCombo()
+	local root = onFeet(player)
+	if root then
+		root.CFrame = onFloor(flat(frame), 3)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	effectEvent:FireClient(player, "walk")
 end
 
 local spots = 0
@@ -311,18 +346,54 @@ local function crash(player, reason)
 	hull:SetAttribute("Down", true)
 	effectEvent:FireAllClients("crash", hull, player.UserId, velocity, lost, reason)
 	local back = session.safe
+	-- With the police around you get up on your own feet and have to run. Otherwise you are put back on the bike.
+	local function getUp()
+		session.down = false
+		session.up = os.clock()
+		local root = onFeet(player)
+		if root then
+			local at = root.Position
+			local floor = onFloor(C(at), 3)
+			root.CFrame = C(at.X, math.max(floor.Position.Y, at.Y), at.Z) * flat(root.CFrame).Rotation
+			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+			-- The bike lies where it stopped, but never too far away
+			local way = hull.Position - at
+			way = V(way.X, 0, way.Z)
+			if way.Magnitude > 45 then
+				way = way.Unit * 45
+			end
+			hull.Anchored = true
+			hull.CFrame = onFloor(C(at + way) * flat(hull.CFrame).Rotation, hull.Size.Y / 2) * A(0, 0, math.rad(78))
+		end
+		effectEvent:FireClient(player, "walk")
+	end
+	local function still()
+		return sessions[player] == session and session.down and session.crashes == count and not session.busted and session.hull == hull
+	end
+	task.delay(1.6, function()
+		if still() and session.target.chase then
+			getUp()
+		end
+	end)
 	task.delay(2.2, function()
-		if sessions[player] == session and session.down and session.crashes == count then
-			session.down = false
-			sitDown(player, back)
+		if still() then
+			if session.target.chase then
+				getUp()
+			else
+				session.down = false
+				sitDown(player, back)
+			end
 		end
 	end)
 end
 
--- Sending somebody to a place, always on the bike
+-- Sending somebody to a place, on the bike or on foot as they are now
 local function sendTo(player, frame)
 	local session = sessions[player]
-	session.down = false
+	if not session.riding then
+		placeOnFoot(player, frame)
+		return
+	end
 	session.combo = Logic.newCombo()
 	sitDown(player, frame)
 end
@@ -343,6 +414,9 @@ local function onCharacter(player, character)
 		if sessions[player] == session and player.Character == character then
 			clearBike(session)
 			session.down = false
+			if session.target.chase then
+				Police.release(session.target)
+			end
 		end
 	end)
 	-- The avatar needs a moment to get its clothes and joints
@@ -355,8 +429,8 @@ local function onCharacter(player, character)
 	if sessions[player] ~= session or player.Character ~= character then
 		return
 	end
-	clearBike(session)
-	sitDown(player, spawnFrame())
+	session.busted = false
+	placeOnFoot(player, spawnFrame())
 	-- Hats that arrive late must not bump into things
 	character.DescendantAdded:Connect(function(item)
 		if item:IsA("BasePart") then
@@ -388,7 +462,7 @@ local function result(player, ok, message)
 	sendProfile(player)
 end
 
--- The bike under the player is replaced by the chosen one
+-- Takes the chosen bike out, or changes the one under the player
 local function swapBike(player)
 	local session = sessions[player]
 	local place = placeOf(player)
@@ -405,7 +479,12 @@ function actions.buy(player, session, key)
 	local ok, message = Logic.buyVehicle(session.profile, key)
 	if ok then
 		funnel(player, 5)
-		swapBike(player)
+		if session.riding then
+			swapBike(player)
+		else
+			clearBike(session)
+			message ..= " Press MENU to take it out"
+		end
 	end
 	result(player, ok, message)
 end
@@ -418,7 +497,7 @@ function actions.choose(player, session, key)
 		notify(player, "warn", "Not while the police is after you")
 		return
 	end
-	if key ~= session.profile.current then
+	if key ~= session.profile.current or not session.riding then
 		session.profile.current = key
 		swapBike(player)
 		sendProfile(player)
@@ -509,7 +588,7 @@ function actions.crash(player, _, reason)
 end
 
 function actions.reset(player, session)
-	if session.down then
+	if session.down or not session.riding then
 		return
 	end
 	if session.target.chase and session.target.chase.visible then
@@ -524,7 +603,7 @@ end
 
 function actions.water(player, session)
 	local place = placeOf(player)
-	if place and place.Y < -4 and not session.down then
+	if place and place.Y < -4 and not session.down and session.riding then
 		sendTo(player, session.safe or spawnFrame())
 	end
 end
@@ -553,8 +632,11 @@ function actions.mount(player, session)
 		local root = rootOf(player)
 		if root then
 			local hull = session.hull
-			local close = hull and (hull.Position - root.Position).Magnitude < 14
-			sitDown(player, if close then hull.CFrame else root.CFrame)
+			if hull and (hull.Position - root.Position).Magnitude < Config.Police.RemountRange then
+				sitDown(player, hull.CFrame)
+			else
+				notify(player, "info", if hull and session.target.chase then "Run to your bike!" else "Press MENU to take out your bike")
+			end
 		end
 	end
 end
@@ -562,7 +644,7 @@ end
 local RATE, BURST = 8, 14
 actionEvent.OnServerEvent:Connect(function(player, name, a, b)
 	local session = sessions[player]
-	if not session or type(name) ~= "string" or not actions[name] then
+	if not session or type(name) ~= "string" or not actions[name] or session.busted then
 		return
 	end
 	local now = os.clock()
@@ -710,11 +792,25 @@ local function onPolice(event)
 		effectEvent:FireClient(player, "cash")
 		sendProfile(player)
 	elseif event.name == "busted" then
-		local fine = Logic.fine(session.profile.cash, event.stars)
+		local fine = Logic.fine(session.profile.cash)
 		session.profile.cash -= fine
+		session.busted = true
+		session.combo = Logic.newCombo()
+		-- Everything stands still while BUSTED is on the screen, then you are in front of the dealership, on foot
+		local root = rootOf(player)
+		if session.riding and session.hull then
+			session.hull.Anchored = true
+		elseif root then
+			root.Anchored = true
+		end
 		effectEvent:FireClient(player, "busted", fine)
 		sendProfile(player)
-		sendTo(player, C(CityMap.Station.x - 30 + math.random() * 60, 3, CityMap.Station.z) * A(0, math.pi, 0))
+		task.delay(Config.Police.BustedSeconds, function()
+			if sessions[player] == session and session.busted then
+				session.busted = false
+				placeOnFoot(player, spawnFrame())
+			end
+		end)
 	end
 end
 
@@ -732,7 +828,7 @@ RunService.Heartbeat:Connect(function(dt)
 	table.clear(targets)
 	for player, session in sessions do
 		local place = placeOf(player)
-		if place then
+		if place and not session.busted then
 			local target = session.target
 			target.wild = false
 			target.speed, target.kmh = 0, 0
@@ -757,9 +853,15 @@ RunService.Heartbeat:Connect(function(dt)
 			elseif session.combo.moves > 0 then
 				session.combo = Logic.newCombo()
 			end
+			-- Lying on the road next to a patrol starts a chase as well
+			target.foot = not session.riding
+			target.grab = target.foot and not session.down and os.clock() - (session.up or 0) > Config.Police.HeadStart
+			if session.down then
+				target.wild = true
+			end
 			target.x, target.y, target.z = place.X, place.Y, place.Z
 			target.level = session.profile.level
-			target.safe = session.down or near(player, CityMap.Spawn, 60)
+			target.safe = near(player, CityMap.Spawn, 60)
 			table.insert(targets, target)
 		end
 	end
@@ -911,6 +1013,8 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	return if Profiles.save(player.UserId, profile) then done else later
 end
 
+-- Every server starts in the morning
+workspace:SetAttribute("DayStart", workspace:GetServerTimeNow())
 remotes.Parent = ReplicatedStorage
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayer, player)

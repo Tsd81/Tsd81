@@ -98,13 +98,23 @@ function Pose.root(info, seat)
 	return C(spot + V(0, seat, 0))
 end
 
--- What the rider does right now. info: measures of the bike; state: { trick, t (0..1 into the trick), wheelie, lean, speed, brake, clock }
+local WheelieBack = 16 -- degrees the back leans behind the upright line in a wheelie
+
+local WheelieFold = 46 -- the most the back folds towards the bike
+
+-- What the rider does right now. info: measures of the bike; state: { trick, t (0..1 into the trick), wheelie, steer, clock,
+-- pull (0..1: thrown back to lift the front), hang (-1..1: body hanging into the turn), brake (-1..1: pushed forward), frame (suspension, around the rear axle) }
 -- `root` is Pose.root(...); points in the result are relative to it.
 function Pose.spec(info, body, root, state)
+	local moved = state.frame
 	local function at(point)
-		return root:PointToObjectSpace(point - info.rear)
+		point -= info.rear
+		return root:PointToObjectSpace(if moved then moved * point else point)
 	end
-	local wheelie = math.clamp((state.wheelie or 0) / 60, -0.6, 1.2)
+	local pull, hang, push = state.pull or 0, state.hang or 0, state.brake or 0
+	local pitch = state.wheelie or 0
+	local up01 = math.clamp(pitch / 45, 0, 1)
+	up01 = up01 * up01 * (3 - 2 * up01)
 	local grip, peg = info.grip, info.peg
 	local gripL = V(-grip.X, grip.Y, grip.Z)
 	local steer = state.steer or 0
@@ -126,12 +136,25 @@ function Pose.spec(info, body, root, state)
 	-- Sport bikes and far bars bend the back more
 	local chest = math.clamp((reach - body.arms * 0.8) * 26, 4, 38)
 	local hips, tilt
-	hips = at(info.seat) + V(0, seatY, 0.55 * math.max(0, wheelie))
-	tilt = chest * 0.45
-	-- In a wheelie the rider hangs back with straight arms and looks where the bike goes
-	chest = chest * (1 - 0.7 * math.max(0, wheelie))
-	spec.head = tilt * 0.8 + chest * 0.8 - 34 * wheelie
-	local roll, turn = 0, 0
+	hips = at(info.seat) + V(0, seatY, 0)
+	-- In a wheelie the rider slides to the back of the seat and stays nearly upright over the rear wheel,
+	-- hanging on the bars: the more the bike goes up, the more the back folds towards it
+	hips = hips:Lerp(at(info.seat:Lerp(info.seatBack, 0.6)) + V(0, seatY, 0.1), up01)
+	local total = chest
+	total += (math.clamp(pitch - WheelieBack, total * 0.5, WheelieFold) - total) * up01
+	-- Lifting the front: arms straight, body thrown back. Braking and gas move the body a little too
+	total += -30 * pull + 7 * push * (1 - up01)
+	hips += V(0, 0.05, 0.3) * pull
+	-- A stoppie pushes the rider back against the bars
+	total = math.max(-14, total + math.min(0, pitch) * 0.7)
+	tilt = total * (0.5 + 0.12 * up01)
+	chest = total - tilt
+	-- Small moves of the body that keep the balance
+	local sway = math.sin((state.clock or 0) * 2.3) * up01
+	tilt += sway * 1.6
+	-- Into the turn: hips slide to the inside and the back leans over, much more on the rear wheel
+	local roll, turn = -hang * (5 + 12 * up01), -hang * 4
+	hips += V(hang * (0.1 + 0.28 * up01) + math.sin((state.clock or 0) * 1.3) * 0.04 * up01, -math.abs(hang) * 0.06 * up01, 0)
 	local trick, t = state.trick, state.t or 1
 	t = t * t * (3 - 2 * t)
 	local function mix(name, target)
@@ -152,13 +175,13 @@ function Pose.spec(info, body, root, state)
 	elseif trick == "legout" then
 		mix("footL", at(V(-2.5, seat.Y - 0.4 + wave, seat.Z - 0.9)))
 		hips += V(0.15, 0, 0) * t
-		roll = 7 * t
+		roll += 7 * t
 		spec.kneeL = V(-0.3, 1, -0.4)
 	elseif trick == "cancan" then
 		-- The left leg comes over the tank to the right side
 		mix("footL", at(V(2.0, seat.Y + 0.55 + wave, seat.Z - 1.5)))
 		hips += V(-0.1, 0.35, 0.1) * t
-		turn = -14 * t
+		turn += -14 * t
 		spec.kneeL = V(0.4, 1, -0.5)
 	elseif trick == "highchair" then
 		mix("footL", at(V(-0.62, info.grip.Y + 0.35, info.grip.Z + 0.15)) + up)
@@ -180,11 +203,12 @@ function Pose.spec(info, body, root, state)
 		mix("footL", at(back) + V(-0.45, 1.15 + wave, 1.0 + body.legs * 0.95))
 		mix("footR", at(back) + V(0.45, 1.15 - wave, 1.0 + body.legs * 0.95))
 		spec.toe = 80 * t
-		spec.head += 46 * t
 		spec.knees = V(0, -1, 0)
 	end
 	spec.hips = C(hips) * A(0, rad(turn), rad(roll)) * A(rad(-tilt), 0, 0)
-	spec.chest = chest * 0.55
+	spec.chest = chest
+	-- The eyes stay on the road ahead
+	spec.head = math.clamp(tilt + chest - pitch, -32, 70)
 	return spec
 end
 

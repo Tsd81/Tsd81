@@ -22,6 +22,8 @@ end)
 roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(item, name) return H.event(item, name) end)
 roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(item, name) return H.event(item, "@" .. name) end)
 roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("Humanoid", "ChangeState", function() end)
+H.keep("Humanoid", "PlatformStand", false)
 roblox.implementMethod("Model", "GetScale", function() return 1 end)
 H.keep("BasePart", "AssemblyLinearVelocity", V.zero)
 H.keep("BasePart", "AssemblyAngularVelocity", V.zero)
@@ -104,7 +106,10 @@ function uis:GetFocusedTextBox() return nil end
 function uis:IsKeyDown(code) return keys[code.Name] == true end
 function uis:IsMouseButtonPressed() return false end
 local moved = 0
+local marks = {}
 local space = setmetatable({}, { __index = function(_, key)
+	if key == "SetAttribute" then return function(_, name, value) marks[name] = value end end
+	if key == "GetAttribute" then return function(_, name) return marks[name] end end
 	if key == "Raycast" then
 		return function(_, from, way)
 			if from.Y >= 0 and from.Y + way.Y <= 0 then return { Position = V.new(from.X, 0, from.Z), Normal = V.yAxis } end
@@ -310,8 +315,10 @@ fire("Profile", profile)
 for _, item in Config.Vehicles do check("for sale: " .. item.key, shows(item.name) ~= nil) end
 press("$12,000")
 check("buying is asked from the server", lastSent("buy", "lightbee"))
-press("RIDE")
+press("TAKE OUT")
 check("riding another own bike", lastSent("choose", "grom"))
+check("and the window closes", Interface.window == nil)
+press("OPEN DEALERSHIP")
 local count = #sent
 press("$120,000")
 check("too expensive does nothing", #sent == count)
@@ -347,17 +354,34 @@ fire("Combo", 1234, 1.5, 0, "Wheelie + Superman")
 check("the combo shows", shows("$1,234  x1.5") and shows("Wheelie + Superman"), shows("$1,234") and shows("$1,234").Text)
 fire("Effect", "paid", 5000, true)
 check("pay shows", shows("NEW BEST  +$5,000") ~= nil)
-local data = buffer.create(36)
+local data = buffer.create(48)
 for index = 0, 2 do
-	buffer.writeu16(data, index * 12, index + 1)
-	buffer.writeu8(data, index * 12 + 2, index + 1)
-	buffer.writeu8(data, index * 12 + 3, 1)
-	buffer.writei16(data, index * 12 + 4, (hull.CFrame.Position.X + 30 * index) * 8)
-	buffer.writei16(data, index * 12 + 6, if index == 2 then 66 * 8 else 0)
-	buffer.writei16(data, index * 12 + 8, (hull.CFrame.Position.Z + 60) * 8)
-	buffer.writei16(data, index * 12 + 10, 0)
+	buffer.writeu16(data, index * 16, index + 1)
+	buffer.writeu8(data, index * 16 + 2, index + 1)
+	buffer.writeu8(data, index * 16 + 3, 1)
+	buffer.writei16(data, index * 16 + 4, (hull.CFrame.Position.X + 30 * index) * 8)
+	buffer.writei16(data, index * 16 + 6, if index == 2 then 66 * 8 else 0)
+	buffer.writei16(data, index * 16 + 8, (hull.CFrame.Position.Z + 60) * 8)
+	buffer.writei16(data, index * 16 + 10, 0)
+	buffer.writei16(data, index * 16 + 12, (hull.CFrame.Position.X + 30 * index) * 8)
+	buffer.writei16(data, index * 16 + 14, (hull.CFrame.Position.Z + 60) * 8)
 end
 for _ = 1, 20 do fire("Police", data, 4, true, 0.4); frames(0.1) end
+local function officer(kind)
+	for _, unit in Scenery.units do if unit.kind == kind then return unit.item.officer.parts[1].CFrame.Position, unit end end
+	return nil
+end
+-- The stand-in for BulkMoveTo only counts, so the last frames are laid by hand
+check("an officer rides the police bike", officer("bike") ~= nil)
+for step = 1, 30 do
+	for index = 0, 1 do
+		buffer.writeu8(data, index * 16 + 3, 3)
+		buffer.writei16(data, index * 16 + 14, (hull.CFrame.Position.Z + 60 - step * 1.6) * 8)
+	end
+	fire("Police", data, 4, true, 0.4); frames(0.1)
+end
+local _, runner = officer("car")
+check("officers run on foot", runner.out == true and runner.stride > 8, runner.stride)
 local police = 0
 for _ in Scenery.units do police += 1 end
 check("police car, bike and helicopter are drawn", police == 3, police)
@@ -379,10 +403,12 @@ frames(0.1)
 check("own look comes back", handle.Transparency == 0 and character:FindFirstChild("Gear") == nil, handle.Transparency)
 
 -- First person, crash, walking
-Ride.view()
+for _ = 1, 3 do press("CAMERA") end
 frames(0.5)
 check("first person looks from the head", (camera.CFrame.Position - character.Head.CFrame.Position).Magnitude < 3, tostring(camera.CFrame.Position))
+check("the view has a name", shows("CAMERA: FIRST PERSON") ~= nil)
 Ride.view()
+check("the steps of a combo are on the screen", shows("HOW TO DO A COMBO") ~= nil and shows("CTRL") ~= nil)
 hull:SetAttribute("Down", true)
 fire("Effect", "crash", hull, 7, V.new(0, 0, -50), 300, "wall")
 check("crash shows the lost money", shows("CRASH!  -$300") ~= nil)
@@ -394,6 +420,19 @@ check("rides again", Ride.mine ~= nil)
 fire("Effect", "walk")
 frames(0.2)
 check("on foot there is a button to get on", shows("GET ON THE BIKE") ~= nil)
+character.HumanoidRootPart.CFrame = C.new(hull.CFrame.Position + V.new(60, 0, 0))
+frames(0.2)
+check("far from the bike the menu is offered", shows("GET ON THE BIKE") == nil)
+press("TAKE OUT YOUR BIKE")
+check("with the own bikes on top", shows("YOUR BIKES") ~= nil and Interface.window == "bikes")
+Interface.close()
+fire("Effect", "busted", 25)
+frames(1)
+check("BUSTED fills the screen", shows("BUSTED") ~= nil and shows("-$25") ~= nil and shows("MENU") == nil)
+check("the world slows down", Scenery.pace < 1)
+fire("Effect", "walk")
+frames(0.2)
+check("and it is over at the dealership", shows("BUSTED") == nil and shows("MENU") ~= nil and Scenery.pace == 1)
 fire("Effect", "ride", hull, hull.CFrame)
 Ride.device = "touch"
 frames(0.2)

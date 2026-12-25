@@ -9,6 +9,7 @@ local Logic = require(Shared.Logic)
 local CityMap = require(Shared.CityMap)
 local CityParts = require(Shared.CityParts)
 local Bikes = require(Shared.Bikes)
+local Officer = require(Shared.Officer)
 local Rig = require(script.Parent.Rig)
 
 local Scenery = {}
@@ -191,6 +192,14 @@ local units, pool = {}, { car = {}, bike = {}, heli = {} }
 local KEYS = { "car", "bike", "heli" }
 local MESH = { car = "police", bike = "policebike", heli = "heli" }
 Scenery.units = units
+-- The officer of a unit: sits on the bike, or gets out and runs after a rider who fell
+local seated
+local function makeOfficer()
+	local officer = mover("officer", Bikes.colors("officer"))
+	seated = seated or Officer.ride(Bikes.info("policebike"), 0, 0)
+	return officer
+end
+
 local function newUnit(kind)
 	local spare = table.remove(pool[kind])
 	if spare then
@@ -203,6 +212,9 @@ local function newUnit(kind)
 	item.core = core
 	item.siren = Rig.sound(core, if kind == "heli" then "heli" else "siren", nil, if kind == "heli" then 0.5 else 0.35)
 	item.siren.Looped = true
+	if kind ~= "heli" then
+		item.officer = makeOfficer()
+	end
 	item.red, item.blue = Instance.new("PointLight"), Instance.new("PointLight")
 	for light, tone in { [item.red] = rgb(255, 30, 40), [item.blue] = rgb(40, 80, 255) } do
 		light.Color, light.Range, light.Brightness, light.Enabled = tone, 26, 4, false
@@ -234,16 +246,18 @@ local function newUnit(kind)
 	return item
 end
 
-local waiting = {}
+local waiting, gone = {}, {}
 function Scenery.police(data, now)
 	local seen = {}
-	for index = 0, buffer.len(data) // 12 - 1 do
-		local at = index * 12
+	for index = 0, buffer.len(data) // 16 - 1 do
+		local at = index * 16
 		local id = buffer.readu16(data, at)
 		local kind = KEYS[buffer.readu8(data, at + 2)]
 		seen[id] = true
 		local x, y, z = buffer.readi16(data, at + 4) / 8, buffer.readi16(data, at + 6) / 8, buffer.readi16(data, at + 8) / 8
 		local heading = buffer.readi16(data, at + 10) / 10000
+		local flags = buffer.readu8(data, at + 3)
+		local ox, oz = buffer.readi16(data, at + 12) / 8, buffer.readi16(data, at + 14) / 8
 		local unit = units[id]
 		if not unit and not waiting[id] then
 			waiting[id] = true
@@ -253,20 +267,26 @@ function Scenery.police(data, now)
 				if units[id] then
 					table.insert(pool[kind], item)
 				else
-					units[id] = { item = item, kind = kind, x = x, y = y, z = z, heading = heading, fx = x, fy = y, fz = z, fh = heading, speed = 0, at = now, seen = now }
+					units[id] = { item = item, kind = kind, x = x, y = y, z = z, heading = heading, fx = x, fy = y, fz = z, fh = heading, speed = 0, at = now, seen = now, ox = ox, oz = oz, step = 0, stride = 0, grab = 0 }
 				end
 			end)
 		elseif unit then
 			unit.fx, unit.fy, unit.fz, unit.fh = unit.x, unit.y, unit.z, unit.heading
 			unit.tx, unit.ty, unit.tz, unit.th = x, y, z, heading
 			unit.at, unit.seen = now, now
-			unit.chase = buffer.readu8(data, at + 3) == 1
+			unit.chase = bit32.btest(flags, 1)
+			local out = bit32.btest(flags, 2)
+			if out and not unit.out then
+				unit.ox, unit.oz, unit.facing, unit.stand = ox, oz, heading, nil
+			end
+			unit.out = out
+			unit.fox, unit.foz, unit.tox, unit.toz = unit.ox, unit.oz, ox, oz
 		end
 	end
 	for id, unit in units do
 		if not seen[id] and now - unit.seen > 0.6 then
 			units[id] = nil
-			lay(unit.item, C(0, -500, 0))
+			gone[unit.item] = true
 			unit.item.red.Enabled, unit.item.blue.Enabled = false, false
 			unit.item.siren.Playing = false
 			table.insert(pool[unit.kind], unit.item)
@@ -278,13 +298,74 @@ local floorRay = RaycastParams.new()
 floorRay.CollisionGroup = "Bike"
 floorRay.RespectCanCollide = true
 
+local function floorAt(x, y, z)
+	local hit = workspace:Raycast(V(x, y + 24, z), V(0, -60, 0), floorRay)
+	return if hit then hit.Position.Y else CityMap.height(x, z)
+end
+
+-- frame: where the vehicle stands
+local function drawOfficer(unit, frame, dt, now, target)
+	local officer = unit.item.officer
+	if not unit.out then
+		if unit.kind == "bike" then
+			lay(officer, frame, seated)
+		elseif not officer.away then
+			lay(officer, C(0, -500, 0))
+		end
+		officer.away = unit.kind ~= "bike"
+		return
+	end
+	officer.away = false
+	local x, z = unit.ox, unit.oz
+	if unit.tox then
+		local part = math.min(1.4, (now - unit.at) / 0.1)
+		x, z = unit.fox + (unit.tox - unit.fox) * part, unit.foz + (unit.toz - unit.foz) * part
+	end
+	local dx, dz = x - unit.ox, z - unit.oz
+	unit.ox, unit.oz = x, z
+	local pace = math.min(24, math.sqrt(dx * dx + dz * dz) / math.max(dt, 0.001))
+	unit.stride += (pace - unit.stride) * math.min(1, dt * 8)
+	unit.step += unit.stride * dt / 1.25
+	local tx, tz = if target then target.X - x else 0, if target then target.Z - z else 0
+	local distance = math.sqrt(tx * tx + tz * tz)
+	local goal = unit.facing or unit.heading
+	if unit.stride > 1.5 and dx * dx + dz * dz > 1e-5 then
+		goal = math.atan2(-dx, -dz)
+	elseif unit.chase and distance > 0.5 and distance < 40 then
+		goal = math.atan2(-tx, -tz)
+	end
+	local delta = (goal - (unit.facing or goal) + math.pi) % (2 * math.pi) - math.pi
+	unit.facing = (unit.facing or goal) + delta * math.min(1, dt * 9)
+	local reach = if unit.chase and distance < 8 then 1 else 0
+	unit.grab += (reach - unit.grab) * math.min(1, dt * 7)
+	if not unit.standAt or now - unit.standAt > 0.12 then
+		unit.standAt = now
+		unit.standFloor = floorAt(x, 0, z)
+	end
+	unit.stand = (unit.stand or unit.standFloor) + (unit.standFloor - (unit.stand or unit.standFloor)) * math.min(1, dt * 12)
+	lay(officer, C(x, unit.stand, z) * A(0, unit.facing, 0), Officer.run(unit.step, unit.stride, unit.grab))
+end
+
+Scenery.pace = 1 -- slower than 1 while the player is being arrested
+local lag = 0
 function Scenery.move(dt, now, eye, target)
 	place = eye
 	table.clear(allParts)
 	table.clear(allFrames)
+	for item in gone do
+		lay(item, C(0, -500, 0))
+		if item.officer then
+			lay(item.officer, C(0, -500, 0))
+			item.officer.away = true
+		end
+	end
+	table.clear(gone)
+	-- Slow motion: the traffic falls behind the clock of the server and catches up when it is over
+	lag = if Scenery.pace < 1 then lag + dt * (1 - Scenery.pace) else 0
+	dt *= Scenery.pace
 	table.clear(Scenery.cars)
 	local speed = Config.TrafficSpeed * STUDS
-	local server = workspace:GetServerTimeNow()
+	local server = workspace:GetServerTimeNow() - lag
 	for index = 1, Config.TrafficCars do
 		local x, z, turn = CityMap.trafficPlace(index, server, speed)
 		table.insert(Scenery.cars, { x = x, z = z, dx = math.cos(turn), dz = math.sin(turn), speed = speed })
@@ -347,8 +428,7 @@ function Scenery.move(dt, now, eye, target)
 			-- Hills and curbs
 			if not unit.floorAt or now - unit.floorAt > 0.12 then
 				unit.floorAt = now
-				local hit = workspace:Raycast(V(unit.x, unit.y + 24, unit.z), V(0, -60, 0), floorRay)
-				unit.floor = if hit then hit.Position.Y else CityMap.height(unit.x, unit.z)
+				unit.floor = floorAt(unit.x, unit.y, unit.z)
 			end
 			unit.level = (unit.level or unit.floor) + (unit.floor - (unit.level or unit.floor)) * math.min(1, dt * 12)
 			local frame = C(unit.x, unit.level, unit.z) * A(0, unit.heading, 0)
@@ -358,9 +438,11 @@ function Scenery.move(dt, now, eye, target)
 				local middle = Bikes.info("policebike").front.Z / 2
 				local delta = if unit.th then (unit.th - unit.fh + math.pi) % (2 * math.pi) - math.pi else 0
 				unit.lean = (unit.lean or 0) + (math.clamp(delta * unit.speed * 0.1, -0.6, 0.6) - (unit.lean or 0)) * math.min(1, dt * 6)
-				frame *= A(0, 0, unit.lean) * C(0, 0, -middle)
+				-- Parked on its stand
+				frame *= A(0, 0, if unit.out then 0.16 else unit.lean) * C(0, 0, -middle)
 			end
 			lay(item, frame, turns)
+			drawOfficer(unit, frame, dt, now, target)
 			item.core.CFrame = frame * C(0, 6, 0)
 			table.insert(Scenery.cars, { x = unit.x, z = unit.z, dx = -math.sin(unit.heading), dz = -math.cos(unit.heading), speed = unit.speed, police = true, bike = unit.kind == "bike" })
 		end
@@ -409,15 +491,17 @@ function Scenery.time(dt)
 	end
 	since = 0
 	local now = workspace:GetServerTimeNow()
-	-- Two thirds of the round is day
-	local part = now / Config.DaySeconds % 1
-	local hour = if part < 0.66 then 6.4 + part / 0.66 * 12 else 18.4 + (part - 0.66) / 0.34 * 12
+	-- Every server starts in the morning, and most of the round is day
+	local day = Config.DayShare
+	local start = (Config.StartHour - 6.4) / 12 * day
+	local part = ((now - (workspace:GetAttribute("DayStart") or now)) / Config.DaySeconds + start) % 1
+	local hour = if part < day then 6.4 + part / day * 12 else 18.4 + (part - day) / (1 - day) * 12
 	Lighting.ClockTime = hour % 24
 	local sun = math.sin((hour - 6) / 12 * math.pi)
 	Rig.night = math.clamp(0.5 - sun * 3, 0, 1)
-	Lighting.Brightness = 2.6 - 1.6 * Rig.night
-	Lighting.OutdoorAmbient = rgb(118, 122, 132):Lerp(rgb(52, 58, 84), Rig.night)
-	Lighting.Ambient = rgb(70, 72, 78):Lerp(rgb(34, 38, 54), Rig.night)
+	Lighting.Brightness = 3 - 1.1 * Rig.night
+	Lighting.OutdoorAmbient = rgb(158, 162, 170):Lerp(rgb(104, 112, 140), Rig.night)
+	Lighting.Ambient = rgb(118, 120, 126):Lerp(rgb(84, 90, 110), Rig.night)
 	local night = Rig.night > 0.3
 	if night ~= dark then
 		dark = night

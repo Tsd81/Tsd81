@@ -1,5 +1,6 @@
 -- Everything on the screen: money, speed, combo, stars, small map, windows and the buttons for phones.
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +23,9 @@ local at, off, full, vec = UDim2.new, UDim2.fromOffset, UDim2.fromScale, Vector2
 Interface.send = function(...) end
 Interface.touch = {}
 Interface.view = function() end
+Interface.lift = function() end
+Interface.trick = function(...) end
+Interface.riding = false
 Interface.opened = function(...) end
 Interface.window = nil -- name of the open window
 Interface.device = "keys"
@@ -91,10 +95,11 @@ end
 -- Top left: money -------------------------------------------------------------------------------------------------
 local cash = text(screen, { Position = off(20, 52), Size = off(300, 34), Font = BOLD, TextSize = 30, TextColor3 = GREEN, TextStrokeTransparency = 0.6, Text = "$0" })
 local bikeName = text(screen, { Position = off(20, 86), Size = off(300, 20), TextSize = 15, TextColor3 = DIM, TextStrokeTransparency = 0.7 })
-local menuRow = make("Frame", screen, { Position = off(20, 114), Size = off(330, 40), BackgroundTransparency = 1 })
-make("UIListLayout", menuRow, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) })
+local menuRow = make("Frame", screen, { Position = off(20, 114), Size = off(400, 40), BackgroundTransparency = 1 })
+make("UIListLayout", menuRow, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
 local menuButton = button(menuRow, { Size = off(92, 38), Text = "MENU", LayoutOrder = 1, BackgroundTransparency = 0.15 })
-local policeButton = button(menuRow, { Size = off(150, 38), Text = "POLICE: EASY", TextSize = 14, LayoutOrder = 2, BackgroundTransparency = 0.15 })
+local cameraButton = button(menuRow, { Size = off(104, 38), Text = "CAMERA", LayoutOrder = 2, BackgroundTransparency = 0.15, Visible = false })
+local policeButton = button(menuRow, { Size = off(150, 38), Text = "POLICE: EASY", TextSize = 14, LayoutOrder = 3, BackgroundTransparency = 0.15 })
 local shopButton = button(screen, { AnchorPoint = vec(0.5, 0), Position = at(0.5, 0, 0, 150), Size = off(260, 46), BackgroundColor3 = HOT, TextSize = 17, Visible = false })
 
 -- Top middle: stars and arrest bar ----------------------------------------------------------------------------------
@@ -121,14 +126,19 @@ local function flash(words, tone)
 end
 Interface.flash = flash
 
+local running = false -- a combo is going on
 function Interface.combo(money, mult, idle, words)
 	combo.Visible = money > 0 or words ~= ""
+	running = combo.Visible
 	comboMoney.Text = "$" .. Logic.commas(money) .. "  x" .. string.format("%.2f", mult):gsub("0$", ""):gsub("%.0$", "")
 	comboWords.Text = words
 	comboBar.Size = full(math.clamp(1 - idle / Config.Combo.Window, 0, 1), 1)
 end
+local combos = 0
 function Interface.paid(amount, best)
 	combo.Visible = false
+	running = false
+	combos += 1
 	flash((if best then "NEW BEST  " else "") .. "+$" .. Logic.commas(amount), if best then GOLD else GREEN)
 end
 
@@ -138,27 +148,52 @@ local speed = text(meter, { Size = at(1, -52, 0, 64), Font = BOLD, TextSize = 58
 text(meter, { Position = at(1, -46, 0, 34), Size = off(46, 20), TextSize = 15, TextColor3 = DIM, Text = "km/h" })
 local boostBack = round(make("Frame", meter, { Position = off(0, 72), Size = at(1, 0, 0, 9), BackgroundColor3 = PANEL }), 4)
 local boostBar = round(make("Frame", boostBack, { Size = full(1, 1), BackgroundColor3 = BLUE }), 4)
--- Wheelie angle: green around the balance point, gold where the fender scrapes
-local angle = make("Frame", screen, { AnchorPoint = vec(0.5, 1), Position = at(0.5, 0, 1, -34), Size = off(300, 12), BackgroundColor3 = PANEL, Visible = false })
-round(angle, 6)
-local balance = make("Frame", angle, { AnchorPoint = vec(0.5, 0), Size = full(0.16, 1), BackgroundColor3 = GREEN })
-local scrape = make("Frame", angle, { BackgroundColor3 = GOLD })
-local needle = round(make("Frame", angle, { AnchorPoint = vec(0.5, 0.5), Size = off(6, 24), BackgroundColor3 = PAPER }), 3)
-local angleText = text(angle, { Position = off(0, -26), Size = at(1, 0, 0, 20), TextSize = 15, Font = BOLD, TextXAlignment = CENTER, TextStrokeTransparency = 0.6 })
 
-function Interface.ride(state, kmh, stats)
+-- How to do a combo: the steps light up as the rider does them ----------------------------------------------------------------
+local guide = round(make("Frame", screen, { Position = off(20, 166), Size = off(330, 246), BackgroundColor3 = INK, BackgroundTransparency = 0.35, Visible = false }), 10)
+text(guide, { Position = off(12, 8), Size = off(300, 20), Font = BOLD, TextSize = 15, TextColor3 = HOT, Text = "HOW TO DO A COMBO" })
+local steps, chips = {}, {}
+for index = 1, 5 do
+	steps[index] = text(guide, { Position = off(12, 12 + index * 20), Size = off(312, 20), TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd })
+end
+for index, item in Config.Tricks do
+	local column, line = (index - 1) % 2, (index - 1) // 2
+	chips[item.key] = round(text(guide, { Position = off(12 + column * 154, 140 + line * 25), Size = off(148, 22), BackgroundTransparency = 0.2, BackgroundColor3 = PANEL, TextSize = 13, Text = "  " .. index .. "  " .. item.name }), 6)
+end
+local WORDS = {
+	keys = { "1. Hold W and press CTRL: the front goes up", "2. W lifts higher, S brings it lower", "3. Press 1-8 for a trick. New tricks pay more", "4. More W: scrape the fender for the best money", "5. CTRL again to come down. Then you get paid" },
+	pad = { "1. Hold RT and press A: the front goes up", "2. RT lifts higher, LT brings it lower", "3. D-pad (or LB + D-pad) for a trick", "4. More RT: scrape the fender for the best money", "5. A again to come down. Then you get paid" },
+	touch = { "1. Hold GAS and tap WHEELIE: the front goes up", "2. GAS lifts higher, BRAKE brings it lower", "3. Tap a trick. New tricks pay more", "4. More GAS: scrape the fender for the best money", "5. WHEELIE again to come down. You get paid" },
+}
+local careful = text(screen, { AnchorPoint = vec(0.5, 0.5), Position = full(0.5, 0.3), Size = off(600, 40), Font = BOLD, TextSize = 30, TextXAlignment = CENTER, TextColor3 = RED, TextStrokeTransparency = 0.3, Text = "EASE OFF THE GAS!", Visible = false })
+local tips -- nil: until the player has done some combos; true or false: chosen in Settings
+local tapped = {} -- buttons for phones that show what is on
+
+local function tipsOn()
+	return if tips == nil then combos < 4 else tips
+end
+
+function Interface.ride(state, kmh, lifted, trick)
 	speed.Text = tostring(math.floor(kmh + 0.5))
 	boostBar.Size = full(if state then state.boost else 1, 1)
 	boostBar.BackgroundColor3 = if state and state.boosting then HOT else BLUE
-	local up = state ~= nil and state.pitch > 8
-	angle.Visible = up
-	if up and stats then
-		local top = stats.scrape + Config.Wheelie.LoopOver
-		balance.Position = full(Config.Wheelie.Balance / top, 0)
-		scrape.Position, scrape.Size = full(stats.scrape / top, 0), full(1 - stats.scrape / top, 1)
-		needle.Position = full(math.clamp(state.pitch / top, 0, 1), 0.5)
-		angleText.Text = if state.scraping then "SCRAPE!" else math.floor(state.pitch) .. "°"
-		angleText.TextColor3 = if state.scraping then GOLD else PAPER
+	guide.Visible = state ~= nil and tipsOn() and Interface.window == nil
+	careful.Visible = state ~= nil and state.fender > Config.Wheelie.FenderSeconds * 0.45
+	for key, item in tapped do
+		item.BackgroundColor3 = if key == trick or (key == "wheelie" and lifted) then HOT else PANEL
+	end
+	if not guide.Visible then
+		return
+	end
+	local up = state.pitch > 15
+	local now = if not up then (if running then 5 else 1) elseif trick ~= "" then 4 elseif state.pitch > 40 then 3 else 2
+	local words = WORDS[Interface.device] or WORDS.keys
+	for index, line in steps do
+		line.Text = words[index]
+		line.TextColor3 = if index == now then GOLD elseif index < now then GREEN else PAPER
+	end
+	for key, chip in chips do
+		chip.BackgroundColor3 = if key == trick then HOT else PANEL
 	end
 end
 
@@ -223,7 +258,7 @@ function Interface.police(count, visible, bust)
 end
 
 -- Messages ---------------------------------------------------------------------------------------------------------------------------
-local notices = make("Frame", screen, { AnchorPoint = vec(0, 1), Position = at(0, 20, 0.62, 0), Size = off(340, 200), BackgroundTransparency = 1 })
+local notices = make("Frame", screen, { AnchorPoint = vec(0, 1), Position = at(0, 20, 1, -20), Size = off(340, 200), ZIndex = 4, BackgroundTransparency = 1 })
 make("UIListLayout", notices, { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 local TONES = { good = GREEN, warn = GOLD, bad = RED, info = BLUE }
 local count = 0
@@ -308,25 +343,38 @@ local function tint(list_)
 end
 
 local pages = {}
+-- Taking a bike out closes the window: the player sits on it right away
+local function takeOut(key)
+	return function()
+		Interface.send("choose", key)
+		Interface.close()
+	end
+end
 function pages.bikes()
+	local function facts(item)
+		local own = profile.vehicles[item.key]
+		local stats = Logic.stats(item.key, own and own.up, { tire = own and own.tire })
+		return string.format("%d km/h now, up to %d km/h with all upgrades", math.floor(stats.speed + 0.5), math.floor(math.min(item.speed * 2, Config.MaxSpeed)))
+	end
+	heading("YOUR BIKES")
+	for _, item in Config.Vehicles do
+		if profile.vehicles[item.key] then
+			if profile.current == item.key and Interface.riding then
+				row(item.name, facts(item), "RIDING", GREY)
+			else
+				row(item.name, facts(item), "TAKE OUT", GREEN, takeOut(item.key))
+			end
+		end
+	end
 	if not nearDealer then
-		heading("Ride your own bikes anywhere. New ones are sold at the dealership (orange on the map).")
+		heading("New bikes are sold at the dealership (orange on the map).")
 	end
 	for _, kind in { "Electric", "Petrol", "ATV" } do
 		heading(string.upper(kind))
 		for _, item in Config.Vehicles do
-			if item.kind == kind then
-				local own = profile.vehicles[item.key]
-				local stats = Logic.stats(item.key, own and own.up, { tire = own and own.tire })
-				local info = string.format("%d km/h now, up to %d km/h with all upgrades", math.floor(stats.speed + 0.5), math.floor(math.min(item.speed * 2, Config.MaxSpeed)))
-				if profile.current == item.key then
-					row(item.name, info, "RIDING", GREY)
-				elseif own then
-					row(item.name, info, "RIDE", GREEN, ask("choose", item.key))
-				else
-					local can = nearDealer and profile.cash >= item.price
-					row(item.name, info, price(item.price), if can then HOT else GREY, if can then ask("buy", item.key) else nil)
-				end
+			if item.kind == kind and not profile.vehicles[item.key] then
+				local can = nearDealer and profile.cash >= item.price
+				row(item.name, facts(item), price(item.price), if can then HOT else GREY, if can then ask("buy", item.key) else nil)
 			end
 		end
 	end
@@ -463,6 +511,10 @@ function pages.help()
 	row("Wheelie balance help", "Off: you hold the bike up all by yourself", if profile.assist then "ON" else "OFF", if profile.assist then GREEN else GREY, function()
 		Interface.send("assist", not profile.assist)
 	end)
+	row("On-screen tips", "How to do a combo, step by step", if tipsOn() then "SHOWN" else "HIDDEN", if tipsOn() then GREEN else GREY, function()
+		tips = not tipsOn()
+		Interface.redraw()
+	end)
 	row("Back to the dealership", "Only when no police is after you", "GO", HOT, function()
 		Interface.send("home")
 		Interface.close()
@@ -470,18 +522,20 @@ function pages.help()
 	heading("CONTROLS")
 	for _, line in {
 		{ "Gas / brake / steer", "W S A D     Pad: RT, LT, left stick" },
-		{ "Wheelie", "Left Shift     Pad: A. Then hold it up with gas and brake" },
+		{ "Wheelie", "Ctrl or Shift: up. Press again: down     Pad: A" },
+		{ "Turn in a wheelie", "A, D: lean over. Too much lean brings the front down" },
+		{ "Tricks", "1 to 8: start. Same key: stop     Pad: D-pad, LB + D-pad" },
 		{ "Drift / stoppie / boost", "Space, Q, F     Pad: B, RB, X" },
-		{ "Tricks", "Hold 1 to 8     Pad: D-pad, with LB for the other four" },
-		{ "Get off or on / first person", "E, C     Pad: Y, right stick click" },
-		{ "Lights / back on the road / shop", "L, R, T     Pad: left stick click for the shop" },
+		{ "Camera / menu", "C, M     Pad: right stick click, View button" },
+		{ "Get off or on / lights", "E, L     Pad: Y" },
+		{ "Back on the road / shop", "R, T     Pad: left stick click for the shop" },
 	} do
 		row(line[1], line[2])
 	end
 end
 
 local TABS = { { "bikes", "BIKES" }, { "workshop", "WORKSHOP" }, { "style", "STYLE" }, { "police", "POLICE" }, { "robux", "ROBUX" }, { "codes", "CODES" }, { "help", "SETTINGS" } }
-local TITLES = { bikes = "Dealership", workshop = "Workshop", style = "Rider style", police = "Police", robux = "Robux shop", codes = "Codes", help = "Settings" }
+local TITLES = { bikes = "Bikes", workshop = "Workshop", style = "Rider style", police = "Police", robux = "Robux shop", codes = "Codes", help = "Settings" }
 local SUBS = { { "upgrades", "Upgrades" }, { "paint", "Paint" }, { "tires", "Tires" }, { "lights", "Underglow" } }
 local tabButtons = {}
 local subRow = make("Frame", window, { Position = off(18, 98), Size = at(1, -36, 0, 34), BackgroundTransparency = 1, ZIndex = 21, Visible = false })
@@ -517,6 +571,9 @@ local function draw(keep)
 			GuiService:Select(list)
 		end)
 	end
+end
+Interface.redraw = function()
+	draw(true)
 end
 for index, item in TABS do
 	local click = button(tabs, { Size = off(98, 36), Text = item[2], TextSize = 13, LayoutOrder = index, ZIndex = 22 })
@@ -557,6 +614,13 @@ function Interface.toggle()
 end
 close.Activated:Connect(Interface.close)
 menuButton.Activated:Connect(Interface.toggle)
+cameraButton.Activated:Connect(function()
+	Interface.view()
+end)
+-- The name of the new view, for a moment
+function Interface.seen(name)
+	flash("CAMERA: " .. name, PAPER)
+end
 policeButton.Activated:Connect(function()
 	Interface.open("police")
 end)
@@ -632,31 +696,88 @@ hold("◀", LB, at(0, 24, 1, -30), off(96, 96), flag("left"))
 hold("▶", LB, at(0, 132, 1, -30), off(96, 96), flag("right"))
 hold("GAS", RB, at(1, -24, 1, -128), off(104, 104), flag("gas"))
 hold("BRAKE", RB, at(1, -140, 1, -128), off(92, 74), flag("brake"))
-hold("WHEELIE", RB, at(1, -24, 1, -244), off(104, 84), flag("wheelie"))
+-- One touch starts, the next one stops
+local function tap(key, label, anchor, position, size, action)
+	local item = button(pads, { AnchorPoint = anchor, Position = position, Size = size, Text = label, BackgroundTransparency = 0.35, TextSize = 16, ZIndex = 4, AutoButtonColor = false })
+	item.InputBegan:Connect(function(touch)
+		if touch.UserInputType == Enum.UserInputType.Touch then
+			action()
+		end
+	end)
+	tapped[key] = item
+	return item
+end
+tap("wheelie", "WHEELIE", RB, at(1, -24, 1, -244), off(104, 84), function()
+	Interface.lift()
+end)
 hold("DRIFT", RB, at(1, -140, 1, -214), off(92, 62), flag("drift"))
 hold("BOOST", RB, at(1, -140, 1, -288), off(92, 62), flag("boost"))
 for index, item in Config.Tricks do
 	local column, line = (index - 1) % 4, (index - 1) // 4
-	hold(item.name, vec(0.5, 1), at(0.5, (column - 1.5) * 92, 1, -64 - line * 46), off(86, 40), function()
-		Interface.touch.trick = item.key
-	end, function()
-		if Interface.touch.trick == item.key then
-			Interface.touch.trick = ""
-		end
+	tap(item.key, item.name, vec(0.5, 1), at(0.5, (column - 1.5) * 92, 1, -64 - line * 46), off(86, 40), function()
+		Interface.trick(item.key)
 	end).TextSize = 11
 end
 local extra = make("Frame", pads, { Position = off(20, 162), Size = off(300, 38), BackgroundTransparency = 1 })
 make("UIListLayout", extra, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
-for index, item in { { "ON/OFF", function() Interface.send("mount") end }, { "VIEW", function() Interface.view() end }, { "RESET", function() Interface.send("reset") end } } do
+for index, item in { { "ON/OFF", function() Interface.send("mount") end }, { "RESET", function() Interface.send("reset") end } } do
 	button(extra, { Size = off(76, 38), Text = item[1], TextSize = 13, LayoutOrder = index, BackgroundTransparency = 0.3 }).Activated:Connect(item[2])
 end
-local walkOn = button(screen, { AnchorPoint = vec(0.5, 1), Position = at(0.5, 0, 1, -70), Size = off(210, 48), BackgroundColor3 = HOT, Text = "GET ON THE BIKE  [E]", Visible = false })
+local walkOn = button(screen, { AnchorPoint = vec(0.5, 1), Position = at(0.5, 0, 1, -70), Size = off(330, 50), BackgroundColor3 = HOT, TextSize = 16, Visible = false })
+local beside = false -- the player's bike stands next to the player
 walkOn.Activated:Connect(function()
-	Interface.send("mount")
+	if beside then
+		Interface.send("mount")
+	else
+		Interface.open("bikes")
+	end
 end)
 
-function Interface.layout(device, riding, down)
+-- Caught: a grey screen and one big word -----------------------------------------------------------------------------------------------
+local grey = make("ColorCorrectionEffect", Lighting, { Name = "Caught", Enabled = false })
+local caught = make("Frame", gui, { Size = full(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 1, Visible = false, ZIndex = 50 })
+local band = make("Frame", caught, { AnchorPoint = vec(0.5, 0.5), Position = full(0.5, 0.5), Size = full(1, 0), BackgroundColor3 = INK, BackgroundTransparency = 0.25, ClipsDescendants = true, ZIndex = 51 })
+make("Frame", band, { Size = at(1, 0, 0, 5), BackgroundColor3 = BLUE, ZIndex = 52 })
+make("Frame", band, { AnchorPoint = vec(0, 1), Position = full(0, 1), Size = at(1, 0, 0, 5), BackgroundColor3 = RED, ZIndex = 52 })
+local word = text(band, { AnchorPoint = vec(0.5, 0.5), Position = full(0.5, 0.42), Size = full(0.9, 0.66), Font = Enum.Font.Bangers, TextScaled = true, TextXAlignment = CENTER, Text = "BUSTED", TextColor3 = PAPER, ZIndex = 53 })
+make("UIStroke", word, { Color = HOT, Thickness = 4 })
+local grow = make("UIScale", word, { Scale = 1 })
+local fined = text(band, { AnchorPoint = vec(0.5, 1), Position = full(0.5, 0.94), Size = full(0.6, 0.17), Font = BOLD, TextScaled = true, TextXAlignment = CENTER, TextColor3 = RED, ZIndex = 53 })
+function Interface.busted(fine)
+	Interface.close()
+	screen.Visible = false
+	fined.Text = "-$" .. Logic.commas(fine)
+	caught.Visible, grey.Enabled = true, true
+	grey.Saturation, grey.Contrast, grey.Brightness = 0, 0, 0
+	band.Size, grow.Scale, caught.BackgroundTransparency = full(1, 0), 1.7, 1
+	local slow = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(grey, slow, { Saturation = -1, Contrast = 0.15, Brightness = -0.04 }):Play()
+	TweenService:Create(caught, slow, { BackgroundTransparency = 0.65 }):Play()
+	TweenService:Create(band, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = full(1, 0.36) }):Play()
+	TweenService:Create(grow, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+function Interface.free()
+	caught.Visible, grey.Enabled = false, false
+	screen.Visible = true
+end
+
+-- distance: studs between the player on foot and the own bike, nil without a bike
+function Interface.layout(device, riding, down, distance)
 	Interface.device = device
+	if riding ~= Interface.riding then
+		Interface.riding = riding
+		draw(true)
+	end
+	beside = distance ~= nil and distance < Config.Police.RemountRange
+	walkOn.Text = if beside then "GET ON THE BIKE" .. (if device == "keys" then "  [E]" elseif device == "pad" then "  (Y)" else "") else "TAKE OUT YOUR BIKE" .. (if device == "keys" then "  [M]" elseif device == "pad" then "  (VIEW BUTTON)" else "")
+	cameraButton.Visible = riding
+	local phone = device == "touch"
+	guide.Position = off(20, if phone then 206 else 166)
+	guide.Size = off(330, if phone then 138 else 246)
+	for _, chip in chips do
+		chip.Visible = not phone
+	end
+	notices.Position = at(0, 20, 1, if phone then -140 else -20)
 	local touch = device == "touch" and riding and not window.Visible
 	if pads.Visible ~= touch then
 		pads.Visible = touch
@@ -667,7 +788,6 @@ function Interface.layout(device, riding, down)
 		end
 	end
 	meter.Position = if device == "touch" then at(1, -24, 1, -6) else at(1, -24, 1, -20)
-	angle.Position = if device == "touch" then at(0.5, 0, 1, -168) else at(0.5, 0, 1, -34)
 	meter.Visible = riding
 	walkOn.Visible = not riding and not down and not window.Visible
 end

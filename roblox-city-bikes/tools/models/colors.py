@@ -27,6 +27,7 @@ STOCK = {
   "raptor": c(body=BLUE, side=K, decal=W, frame=(34,35,39), rims=(24,25,29), accent=(24,90,230)),
 }
 STOCK["policebike"] = c(body=W, side=(20,40,110), decal=(20,40,110))
+STOCK["officer"] = c(body=(38,62,122), frame=(26,32,54), decal=(20,24,38), side=(24,56,150), plate=W, accent=(214,170,60), wood=(196,150,120), dark=(22,23,27))
 if __name__ == "__main__":
     import os
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/shared/Colors.luau"), "w") as h:

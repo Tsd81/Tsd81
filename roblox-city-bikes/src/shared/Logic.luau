@@ -344,7 +344,8 @@ end
 
 -- One step of the balance on the rear wheel. Angles in degrees; returns angle and turning speed.
 -- throttle, brake: 0..1. pull: -1..1, the rider's weight (1 = back). hard: extra difficulty, 1 = normal.
-function Logic.balance(angle, turn, throttle, brake, pull, kmh, stats, hard, assist, dt)
+-- This is the riding without help; Logic.guide is the one with balance help.
+function Logic.balance(angle, turn, throttle, brake, pull, kmh, stats, hard, dt)
 	local W = Config.Wheelie
 	local ease = stats.balance / (hard or 1)
 	local lean = angle - W.Balance
@@ -359,16 +360,19 @@ function Logic.balance(angle, turn, throttle, brake, pull, kmh, stats, hard, ass
 	if angle > scrape then
 		force -= 5 * (angle - scrape) -- the fender on the road carries some of the weight
 	end
-	if assist and angle > 20 and angle < scrape and brake < 0.1 then
-		-- Help for new riders: the bike looks for the balance point by itself. On the fender they are on their own
-		local target = W.Balance + (if throttle > 0.5 then 9 else -3)
-		force += (target - angle) * fall * 1.5 - W.Throttle * power * throttle * 0.72
-	end
 	if kmh < W.MinSpeed then
 		force -= 160
 	end
 	turn += (force - turn * W.Damping) * dt
 	turn = math.clamp(turn, -260, 200)
+	return angle + turn * dt, turn
+end
+
+-- With balance help: the rider aims for an angle and the weight of the bike follows, like a heavy spring.
+function Logic.guide(angle, turn, aim, stats, dt)
+	local quick = Config.Wheelie.Weight * math.clamp(0.8 + stats.accel * 0.13, 0.9, 1.2)
+	turn += (quick * quick * (aim - angle) - 1.7 * quick * turn) * dt
+	turn = math.clamp(turn, -150, 95)
 	return angle + turn * dt, turn
 end
 
@@ -409,8 +413,8 @@ function Logic.chaseStep(chase, visible, close, kmh, maxStars, dt)
 	return nil
 end
 
-function Logic.fine(cash, stars)
-	return math.min(math.floor(cash * Config.Police.FineShare), Config.Police.FineMax[math.clamp(stars, 1, 5)])
+function Logic.fine(cash)
+	return math.min(cash, Config.Police.Fine)
 end
 
 return Logic

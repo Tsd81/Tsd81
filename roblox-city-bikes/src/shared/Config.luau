@@ -158,12 +158,26 @@ Config.Wheelie = {
 	LoopOver = 13, -- degrees past the scrape: the bike goes over backwards
 	MinSpeed = 8, -- km/h needed to keep the front up
 	Start = 0.35, -- seconds before a wheelie counts
+	-- With balance help (Settings): gas lifts the front, no gas lets it sink, the rear brake brings it down
+	Hold = 54, -- degrees: gas lifts the front quickly to here
+	RiseFast = 75, -- degrees per second up to Hold
+	RiseSlow = 9, -- degrees per second from Hold to the fender while the gas stays on
+	Sink = 13, -- degrees per second down without gas
+	BrakeSink = 110, -- degrees per second down with the rear brake
+	Weight = 3.1, -- how quickly a bike follows the rider: small = heavy and lazy
+	FenderSeconds = 4, -- full gas on the fender for longer than this goes over backwards
+	Sway = 1.3, -- degrees of small natural movement
+	-- Turning on the rear wheel: only by leaning
+	LeanMax = 27, -- degrees
+	LeanSpeed = 2.7, -- how quickly the bike leans over
+	LeanTurn = 62, -- how much a lean turns the bike
+	LeanSafe = 17, -- leaning more than this costs height
+	-- Without balance help
 	Gravity = 2.6, -- how fast the bike falls away from the balance point
 	Throttle = 105, -- degrees per second squared that full throttle lifts with
 	Brake = 170, -- degrees per second squared that the rear brake pulls down with
 	Pop = 78, -- first kick when the wheelie button is pressed, degrees per second
 	Damping = 1.9,
-	AssistOn = 1, -- 1 = easy balance help for new riders, 0 = none (each player can change it in Settings)
 }
 
 -- How the bikes drive (studs and seconds). Change with care, the tests check that riding stays playable.
@@ -233,18 +247,26 @@ Config.Police = {
 	BustRange = 15,
 	BustSpeed = 14, -- km/h: slower than this next to a police unit and you are being arrested
 	BustSeconds = 3.2,
+	-- On foot: after a fall, or when you get off, officers leave their vehicles and run after you
+	DropRange = 60, -- studs from you where they stop and get out
+	RunSpeed = 16, -- studs per second; players walk 18
+	CatchRange = 4.5,
+	HeadStart = 1.2, -- seconds after getting up when nobody can catch you
+	RemountRange = 14, -- studs from the bike to get back on it
+	BustedSeconds = 3.2, -- how long BUSTED stays on the screen
 	CarSpeed = { 85, 105, 125, 145, 165 }, -- km/h at 1..5 stars
 	BikeSpeed = { 95, 120, 140, 160, 185 },
 	CatchUp = 1.12, -- far units drive this much faster than the player, up to the speed limits above plus 25%
-	FineShare = 0.05, -- of the money you carry
-	FineMax = { 250, 600, 1500, 3000, 6000 },
-	EscapeBonus = { 300, 900, 2200, 4500, 9000 },
+	Fine = 25, -- dollars every time you get caught
+	EscapeBonus = { 50, 100, 250, 500, 1000 }, -- dollars for escaping, by the most stars you had
 }
 
 -- Traffic and city -------------------------------------------------------------------------
 Config.TrafficCars = 14
 Config.TrafficSpeed = 38 -- km/h
 Config.DaySeconds = 900 -- one full day and night
+Config.DayShare = 0.8 -- part of it that is day
+Config.StartHour = 10 -- every new server starts at this hour
 
 -- Codes: spaces and small letters are fine. Every player can use each code once.
 Config.Codes = {
@@ -253,8 +275,9 @@ Config.Codes = {
 	SCRAPE = 1500,
 	COMBO = 2000,
 	POLICE = 2500,
-	CLAUDEABOVEEVERYTHING = 50000,
-	MARTINISTHEBEST = 100000,
+	CLAUDEISTHEBEST = 50000,
+	RESPECT = 100000,
+	MARTINISTHEBEST = 10000000,
 }
 
 -- Items for real Robux. id = 0 means "not on sale yet": the shop then shows "Soon".

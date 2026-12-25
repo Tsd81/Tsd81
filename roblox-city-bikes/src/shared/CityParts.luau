@@ -284,12 +284,12 @@ function CityParts.build(add)
 					end
 				end
 			end
-			-- Parked cars along the curbs
+			-- Parked cars along the curbs, facing the way their lane goes (right-hand traffic)
 			for i = -1, 1, 2 do
 				for k = -3, 3 do
 					local seed = CityMap.noise(column * 31 + k * 7, row * 17 + i)
 					if seed > 0.5 and (use == "tower" or i == -1) then
-						add({ car = math.floor(seed * 1000) % 3 + 1, cframe = C(cx + i * (b + 4.4), 0, cz + k * 22) * A(0, if i > 0 then 0 else math.pi, 0), paint = seed }, group)
+						add({ car = math.floor(seed * 1000) % 3 + 1, cframe = C(cx + i * (b + 4.4), 0, cz + k * 22) * A(0, if i > 0 then math.pi else 0, 0), paint = seed }, group)
 					end
 				end
 			end
