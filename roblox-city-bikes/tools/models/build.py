@@ -9,6 +9,7 @@ os.makedirs(OUT, exist_ok=True)
 LOOK = {  # colour, roughness, metallic
  "body": ((12,12,14), .28, 0), "frame": ((26,27,30), .42, .5), "seat": ((14,14,15), .85, 0), "rims": ((16,16,18), .32, .6), "fork": ((20,20,23), .28, .7),
  "dark": ((20,21,23), .55, .1), "rubber": ((12,12,12), .9, 0), "metal": ((170,172,178), .28, 1), "metal2": ((74,77,84), .42, .9), "disc": ((150,152,158), .3, 1),
+ "glass": ((16,20,26), .06, .3), "white": ((232,234,238), .35, 0), "blue": ((20,60,235), .2, 0), "red": ((225,20,24), .2, 0), "wood": ((92,72,54), .9, 0), "leaf": ((70,112,46), .8, 0),
  "accent": ((196,150,60), .35, .8), "accent2": ((52,54,60), .4, .8), "light": ((235,240,250), .08, 0), "tail": ((190,10,14), .25, 0), "screen": ((30,60,90), .1, 0), "chrome": ((215,217,222), .12, 1)}
 def lin(c): return tuple(((x/255)/12.92 if x/255 <= .04045 else ((x/255+.055)/1.055)**2.4) for x in c) + (1,)
 def materials():
@@ -52,4 +53,5 @@ if __name__ == "__main__":
         ln = [ob for ob, z, g in kit.pieces]
         for a in an or ["90"]:
             p = [float(x) for x in a.split("/")]
+            if key in fleet.OTHER and len(p) == 1: p += {"heli": [16, 4, (0,-.9,1.5)]}.get(key, [9, 2.2, (0,0,2.6 if "tree" in key else .7)] if "tree" not in key else [14, 3, (0,0,2.6)])
             camera(*p); bpy.context.scene.render.filepath = f"{OUT}/{key}_{int(p[0])}.png"; bpy.ops.render.render(write_still=True)

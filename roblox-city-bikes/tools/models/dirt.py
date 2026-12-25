@@ -190,6 +190,7 @@ def at_head(F, o, y):
 
 def varg(o):
     fullsize(o)
+    group("body")
     P = o["pivot"]; F = o["F"]; hx = fork_line(F, 27, 84) - 3
     # battery: tall magnesium case with a honeycomb window
     case = [(hx - 9, 77), (hx - 8, 60), (hx - 11, 42), (hx - 17, 32), (hx - 26, 30), (P[0] + 24, 31), (P[0] + 17, 40), (P[0] + 13, 54), (P[0] + 18, 66), (hx - 24, 79)]
@@ -223,3 +224,194 @@ def varg(o):
     skin([[(hx - 3, 40, -6), (hx - 13, 27, -7.5), (P[0] + 12, 24.6, -7.5), (P[0] + 3, 27, -6.5)], [(hx - 1, 39, 0), (hx - 12, 25.4, 0), (P[0] + 12, 23, 0), (P[0] + 3, 26, 0)], [(hx - 3, 40, 6), (hx - 13, 27, 7.5), (P[0] + 12, 24.6, 7.5), (P[0] + 3, 27, 6.5)]], .7, "dark", 6, 4)
     # phone on the bars
     box(hx - 9, 106, 0, 8, 1.2, 15, 28, "dark", .5); box(hx - 9.4, 106.8, 0, 7, .4, 13.6, 28, "screen", .1)
+
+# ---- Motors ------------------------------------------------------------------------------------
+def epack(o, box_=None, fins=True):
+    """Electric: a battery case in the frame and a round motor behind the pivot."""
+    group("body"); P, F = o["pivot"], o["F"]; hx = fork_line(F, o.get("rake", 27), 84) - 3
+    case = box_ or [(hx - 10, 78), (hx - 9, 58), (hx - 12, 38), (hx - 19, 31), (P[0] + 26, 31), (P[0] + 19, 42), (P[0] + 12, 56), (P[0] + 16, 72), (hx - 26, 80)]
+    w = o.get("packw", 19)
+    plate(case, 0, w, "dark", 1.6, 0, seg=3)
+    cx = sum(p[0] for p in case) / len(case); cy = sum(p[1] for p in case) / len(case)
+    inner = [(cx + (f - cx) * .78, cy + (y - cy) * .8) for f, y in case]
+    for s in (-1, 1):
+        plate(inner, s * (w / 2 + .3), .9, "metal2", .4)
+        if fins:
+            for k in range(6):
+                y = cy - 14 + k * 5.4
+                xs = [inner[i-1][0] + (y - inner[i-1][1]) / (inner[i][1] - inner[i-1][1]) * (inner[i][0] - inner[i-1][0]) for i in range(len(inner)) if (inner[i][1] > y) != (inner[i-1][1] > y)]
+                if len(xs) >= 2: box((min(xs) + max(xs)) / 2, y, s * (w / 2 + .9), (max(xs) - min(xs)) * .8, 1.7, 1.0, 0, "dark", .35)
+    m = o.get("motor", (P[0] + 14, P[1] - 3)); r = o.get("motorr", 9.4)
+    cyl((m[0], m[1], -9), (m[0], m[1], 10), r, "metal2", sides=36, bevel=1.2)
+    for k in range(5): cyl((m[0], m[1], -6 + k * 3), (m[0], m[1], -5 + k * 3), r + .7, "dark", sides=36)
+    for s in (-1, 1):
+        cyl((m[0], m[1], s * 9.6), (m[0], m[1], s * 11.2), r * .74, "dark", sides=32, bevel=.6)
+        for k in range(6):
+            t = k / 6 * 2 * math.pi; cyl((m[0] + math.sin(t) * r * .6, m[1] + math.cos(t) * r * .6, s * 11), (m[0] + math.sin(t) * r * .6, m[1] + math.cos(t) * r * .6, s * 11.8), .7, "metal", sides=6)
+    for k, x in enumerate((-3, 0, 3)): tube([(m[0] + 3, m[1] + r - 1, x + 5), (m[0] + 9, m[1] + r + 6, x + 6), (m[0] + 14, m[1] + r + 12, x + 5)], .8, "accent", 4, 8)
+
+def engine(o, twin=False):
+    """Petrol single: cases, cooled cylinder, exhaust."""
+    group("body"); P, F = o["pivot"], o["F"]; hx = fork_line(F, o.get("rake", 27), 84) - 3
+    c = (P[0] + 21, P[1] - 1)  # crank
+    plate([(P[0] + 5, P[1] + 7), (P[0] + 4, P[1] - 6), (P[0] + 12, P[1] - 12), (c[0] + 6, c[1] - 12), (c[0] + 13, c[1] - 6), (c[0] + 14, c[1] + 4), (c[0] + 8, c[1] + 11), (P[0] + 14, P[1] + 12)], 0, 19, "metal2", 1.8, 3, seg=3)
+    for s, r in ((1, 9.6), (-1, 8)):
+        cyl((c[0] - (0 if s > 0 else -1), c[1], s * 9), (c[0], c[1], s * 13), r, "dark", r2=r - 1, sides=32, bevel=1.0)
+        cyl((P[0] + 12, P[1] + 1, s * 9), (P[0] + 12, P[1] + 1, s * 12.4), 6.2, "metal2" if s < 0 else "dark", sides=28, bevel=.8)
+        for k in range(7):
+            t = k / 7 * 2 * math.pi; cyl((c[0] + math.sin(t) * (r - 1.6), c[1] + math.cos(t) * (r - 1.6), s * 12.6), (c[0] + math.sin(t) * (r - 1.6), c[1] + math.cos(t) * (r - 1.6), s * 13.6), .7, "metal", sides=6)
+        cyl((c[0], c[1], s * 12.9), (c[0], c[1], s * 13.6), r * .4, "accent", sides=20, bevel=.2)
+    a = np.array((c[0] + 3, c[1] + 9)); u = np.array((.16, .987))
+    q = lambda f, y: tuple(a + u * y + np.array((u[1], -u[0])) * f)
+    plate([q(-7, 0), q(7, 0), q(6.6, 13), q(-6.6, 13)], 0, 14, "metal2", 1.0)
+    if o.get("fins"):
+        for k in range(6): plate([q(-9, 1 + k * 2), q(9, 1 + k * 2), q(9, 1.8 + k * 2), q(-9, 1.8 + k * 2)], 0, 18, "metal2", .2)
+    plate([q(-7.4, 13), q(7.4, 13), q(6.4, 23), q(2.5, 26), q(-4, 26), q(-7, 21)], 0, 15.6, "dark", 1.4, seg=3)
+    for s in (-1, 1): plate([q(-4, 15), q(4, 15), q(3.4, 23), q(-3.4, 23)], s * 7.8, 1, "metal2", .5)
+    # intake
+    cyl((q(-8, 19)[0], q(-8, 19)[1], 0), (q(-17, 23)[0], q(-17, 23)[1], 0), 2.8, "rubber", r2=3.4, bevel=.3)
+    box(*q(-20, 26), 0, 14, 12, 13, 10, "dark", 2)
+    # exhaust: header out of the front, round the right side to the can
+    e = q(7, 19); z = o.get("exhaust", "chrome")
+    if o.get("exhaust_path"): path = o["exhaust_path"]
+    else: path = [(e[0], e[1], 2), (e[0] + 6, e[1] + 1, 4), (e[0] + 8.5, e[1] - 7, 9), (e[0] + 2, e[1] - 11, 13), (P[0] + 18, P[1] + 13, 13.6), (P[0] + 4, P[1] + 20, 13), (P[0] - 10, P[1] + 29, 11.8)]
+    tube(path, [2.0, 2.1, 2.2, 2.2, 2.3, 2.4, 2.5], z, 6, 14)
+    if o.get("can", True):
+        s0, s1 = np.array(path[-1], float), np.array(o.get("canend", (P[0] - 52, P[1] + 43, 13.6)), float)
+        tube([s0, s0 + (s1 - s0) * .16, s0 + (s1 - s0) * .24, s1 - (s1 - s0) * .10, s1], [2.6, 4.4, 5.4, 5.6, 3.6], "metal2", 4, 18, flat=.86)
+        cyl(s1 - (s1 - s0) * .03, s1 + (s1 - s0) * .03, 1.9, "dark", bevel=.2)
+    tube([(P[0] + 10, P[1] + 4, 13), (P[0] + 11, P[1] + 14, 15), (P[0] + 6, P[1] + 23, 16), (P[0] + 2, P[1] + 25, 17.5)], [1.1, 1.0, 1.1, 1.2], "metal", 4, 8)  # kickstart
+    # pedals
+    tube([(P[0] + 5, P[1] - 8, 13), (P[0] + 14, P[1] - 9, 15.5), (P[0] + 20, P[1] - 7, 16.5)], .8, "metal", 4, 8)
+    tube([(P[0] + 7, P[1] - 2, -13), (P[0] + 15, P[1] - 3, -14), (P[0] + 21, P[1] - 1.5, -15)], .7, "metal", 4, 8)
+
+def electric_big(o):
+    fullsize(o); epack(o)
+    P, F = o["pivot"], o["F"]; hx = fork_line(F, 27, 84) - 3
+    skin([[(hx - 3, 40, -6), (hx - 13, 27, -7.5), (P[0] + 12, 24.6, -7.5), (P[0] + 3, 27, -6.5)], [(hx - 1, 39, 0), (hx - 12, 25.4, 0), (P[0] + 12, 23, 0), (P[0] + 3, 26, 0)], [(hx - 3, 40, 6), (hx - 13, 27, 7.5), (P[0] + 12, 24.6, 7.5), (P[0] + 3, 27, 6.5)]], .7, "dark", 6, 4)
+
+def petrol(o):
+    fullsize(o); engine(o)
+    P, F = o["pivot"], o["F"]; hx = fork_line(F, 27, 84) - 3
+    cyl((hx - 13, 96.5, 0), (hx - 12.4, 99, 0), 3.4, "dark", sides=24, bevel=.6)
+    tube([(hx - 12.6, 99, 0), (hx - 8, 103, 1), (hx - 2, 100, 0)], .35, "rubber", 5, 6)
+
+# ---- Light e-motos -----------------------------------------------------------------------------
+def light(o):
+    """Sur-Ron kind: open forged frame, battery box under a slim cover, thin seat."""
+    R, F, P = o["R"], o["F"], o["pivot"]
+    k = o.get("up", 0)      # extra height of the top line
+    group("front"); tyre(F, o.get("fr", 32.5), o.get("fw", 7.6), o.get("frim", 24.6), "knob"); spoked(F, o.get("frim", 24.6), 4.2, 3, n=32)
+    group("rear"); tyre(R, o.get("rr", 32), o.get("rw", 8.6), o.get("rrim", 23.8), "knob"); spoked(R, o.get("rrim", 23.8), 4.8, 3.6, n=32)
+    front_end(o); rear_arm(o); group("body")
+    top = o["clamp"]; hx = fork_line(F, o.get("rake", 25), top) - 3
+    cyl((fork_line(F, o.get("rake", 25), top - 17) - 2.4, top - 17, 0), (fork_line(F, o.get("rake", 25), top - 1) - 2.4, top - 1, 0), 3.2, "frame", bevel=.4)
+    # forged side frames: outline with windows
+    fr = [(hx + 2, top - 3), (hx - 4, top - 1), (hx - 22, top - 5), (P[0] + 8, 66 + k), (P[0] - 5, 63 + k), (P[0] - 7, 56 + k), (P[0] - 5, P[1] + 6), (P[0] - 5, P[1] - 5), (P[0] + 4, P[1] - 11), (P[0] + 22, P[1] - 14), (hx - 12, P[1] - 7), (hx + 1, P[1] + 8), (hx + 5, top - 16)]
+    hole = [(hx - 5, top - 13), (hx - 22, top - 12), (P[0] + 9, 59 + k), (P[0] + 3, 54 + k), (P[0] + 3, P[1] + 9), (P[0] + 13, P[1] + 3), (P[0] + 24, P[1] - 7), (hx - 14, P[1] - 1), (hx - 6, P[1] + 11), (hx - 1, top - 20)]
+    for s in (-1, 1):
+        plate(fr, s * 8.4, 2.6, "frame", .8, holes=[hole], seg=2)
+        tube([(P[0] - 2, 62 + k, s * 6), (P[0] - 22, 68 + k, s * 5.4), (P[0] - 46, 75 + k, s * 4)], 1.2, "frame", 4, 10)
+        tube([(P[0] - 3, P[1] + 12, s * 7), (P[0] - 16, 60 + k, s * 6), (P[0] - 34, 71 + k, s * 4.6)], 1.0, "frame", 4, 10)
+    pack = [(hx - 4, top - 12), (hx - 22, top - 10), (P[0] + 12, 62 + k), (P[0] + 8, P[1] + 13), (P[0] + 20, P[1] + 7), (hx - 10, P[1] + 7)]
+    epack(dict(o, packw=13.5, motor=(P[0] + 13, P[1] - 3), motorr=o.get("motorr", 8.2)), pack, o.get("packfins", True))
+    shock((P[0] + 1, 62 + k, 0), (P[0] - 14, P[1] + 4, 0), 3.2)
+    peg((P[0] + 2, P[1] - 10), 10)
+    # top cover running into the seat
+    c = o.get("cover", 7.4)
+    skin([[(hx - 2, top - 9, -c), (hx - 14, top - 10, -c - 1.4), (P[0] + 14, 64 + k, -c - .4)], [(hx - 1, top - 2, -c * .8), (hx - 14, top - 1.6, -c), (P[0] + 12, 74 + k, -c + .4)], [(hx - 1, top + 1, 0), (hx - 14, top + 1.6, 0), (P[0] + 11, 77.5 + k, 0)], [(hx - 1, top - 2, c * .8), (hx - 14, top - 1.6, c), (P[0] + 12, 74 + k, c - .4)], [(hx - 2, top - 9, c), (hx - 14, top - 10, c + 1.4), (P[0] + 14, 64 + k, c + .4)]], .5, "body", 6, 4)
+    if o.get("wings"):
+        for s in (-1, 1): panel(s, [[(hx - 22, top - 2, 7.4), (hx - 8, top - 1, 9.4), (hx + 6, top - 5, 12)], [(hx - 22, top - 9, 9), (hx - 8, top - 11, 11.6), (hx + 8, top - 15, 14)], [(hx - 18, top - 15, 9.2), (hx - 9, top - 20, 11.4), (hx - 1, top - 26, 12.6)]], nu=6, nv=5)
+    b = P[0] + 12
+    seat_long([(b + 6, 78.6 + k, 3.0, 1.6, 14, 2.6, .3), (b - 2, 78.4 + k, 5.2, 3.4, 8, 3, .3), (b - 18, 76.8 + k, 7.6, 4.2, 2, 3.4, .3), (b - 38, 77.6 + k, 8.0, 3.8, -4, 3.6, .3), (b - 54, 79.6 + k, 6.4, 2.8, -8, 3, .3), (b - 62, 81.2 + k, 4.0, 1.5, -10, 2.8, .3)])
+    rows = []
+    for x, dy in ((-1, -4.4), (-.9, -1.6), (0, .4), (.9, -1.6), (1, -4.4)):
+        rows.append([(b - 26, 74.4 + k + dy, x * 7.6), (b - 46, 76.6 + k + dy * .9, x * 7.2), (b - 66, 82.4 + k + dy * .6, x * 5.8), (b - 84, 89.6 + k + dy * .2, x * 3.6)])
+    skin(rows, .5, "body", 6, 3)
+    box(b - 74, 83.4 + k, 0, 3, 2, 6, 24, "tail", .7)
+    for s in (-1, 1): panel(s, [[(b - 6, 74.4 + k, 8.2), (b - 26, 74.4 + k, 8.8), (b - 48, 77.4 + k, 7.2)], [(b - 8, 68 + k, 9.4), (b - 24, 68.4 + k, 9.6), (b - 42, 73.0 + k, 7.8)], [(b - 13, 62 + k, 9.0), (b - 22, 63.4 + k, 9.2), (b - 34, 69.6 + k, 7.8)]], nu=5, nv=4)
+    skin([[(hx - 6, P[1] - 5, -6), (P[0] + 22, P[1] - 15.5, -7), (P[0] + 2, P[1] - 13, -6)], [(hx - 5, P[1] - 6.4, 0), (P[0] + 22, P[1] - 17, 0), (P[0] + 2, P[1] - 14.4, 0)], [(hx - 6, P[1] - 5, 6), (P[0] + 22, P[1] - 15.5, 7), (P[0] + 2, P[1] - 13, 6)]], .6, "dark", 6, 4)
+    box(hx - 6, top + 9, 0, 5, 1, 7, 30, "dark", .4); box(hx - 6.2, top + 9.6, 0, 4, .4, 6, 30, "screen", .1)
+
+def mini(o):
+    """Fat-tyre moped e-bike: tube frame, tank-shaped battery, long flat seat, pedals."""
+    R, F, P = o["R"], o["F"], o["pivot"]
+    group("front"); tyre(F, 26, 10.4, 16.8, "trail"); cast(F, 16.8, 7, 6, 3.4, 9, False, 2.0) if o.get("mag") else spoked(F, 16.8, 7.4, 3, n=28)
+    group("rear"); tyre(R, 26, 10.4, 16.8, "trail"); cast(R, 16.8, 7, 6, 6, 11, False, 2.0) if o.get("mag") else spoked(R, 16.8, 7.4, 6.4, n=28)
+    front_end(o); group("rear")
+    for s in (-1, 1):
+        tube([(P[0], P[1], s * 5), (P[0] - 14, P[1] + 1, s * 7.6), (R[0], R[1], s * 8.4)], 1.9, "frame", 5, 12)
+        tube([(P[0] - 6, P[1] + 17, s * 5), (R[0] + 10, R[1] + 8, s * 8), (R[0], R[1], s * 8.4)], 1.3, "frame", 5, 10)
+        cyl((R[0], R[1], s * 7), (R[0], R[1], s * 11), 1.5, "metal", sides=6)
+    disc(R, 9, 6.6); box(R[0] + 8, R[1] + 5, 6.6, 6, 5, 4, 25, "dark", .8)
+    sprocket(R, 4.4, -7.4, "metal2"); chain(R, 4.2, (P[0] + 6, P[1]), 7.2, -7.4); sprocket((P[0] + 6, P[1]), 7.6, -7.4, "dark")
+    group("body"); top = o["clamp"]; hx = fork_line(F, o.get("rake", 25), top) - 2.4
+    cyl((fork_line(F, o.get("rake", 25), top - 15) - 2.2, top - 15, 0), (hx, top - 1, 0), 2.8, "frame", bevel=.3)
+    st = 62 + o.get("up", 0)
+    tube([(hx - 1, top - 4, 0), (hx - 16, top - 9, 0), (P[0] + 6, st - 4, 0), (P[0] - 14, st - 4, 0), (P[0] - 40, st - 2, 0)], 2.4, "frame", 6, 14)
+    tube([(hx + 2, top - 13, 0), (hx - 6, 40, 0), (hx - 18, 27, 0), (P[0] + 8, 25.5, 0), (P[0], P[1] - 1, 0)], 2.4, "frame", 7, 14)
+    tube([(P[0], P[1], 0), (P[0] - 3, st - 14, 0), (P[0] - 2, st - 5, 0)], 2.2, "frame", 5, 12)
+    for s in (-1, 1): tube([(P[0] - 2, 44, s * 3), (P[0] - 18, st - 9, s * 5), (P[0] - 38, st - 3, s * 5)], 1.1, "frame", 5, 10)
+    # tank battery
+    t = o.get("tank", 0)
+    loft([(hx - 5, top - 8, 4.6, 5.6, -8, 3, 0), (hx - 10, top - 9, 7.2, 8.4, -8, 3.2, 0), (hx - 22, top - 12 , 8.2, 9.4, -12, 3.4, 0), (P[0] + 10, st + 1, 7.0, 6.8, -8, 3.2, 0), (P[0] + 4, st + .4, 5.0, 4.6, -4, 3, 0)], "body", 6, 28)
+    for s in (-1, 1): panel(s, [[(hx - 10, top - 5, 7.6), (hx - 20, top - 7, 8.8), (P[0] + 12, st + 4, 7.6)], [(hx - 9, top - 11, 7.8), (hx - 20, top - 14, 9.0), (P[0] + 12, st - 2, 7.6)]], "accent2", .5, 6, 3)
+    cyl((hx - 13, top - 1.2, 0), (hx - 12.6, top + 1, 0), 2.6, "metal2", sides=20, bevel=.4)
+    # lower battery and controller
+    if o.get("low", True):
+        plate([(hx - 12, 47), (hx - 17, 32), (P[0] + 12, 30), (P[0] + 5, 47)], 0, 12, "dark", 1.6, seg=3)
+        for s in (-1, 1): plate([(hx - 16, 44.5), (hx - 19, 34.5), (P[0] + 13, 33), (P[0] + 9, 44.5)], s * 6.2, .8, "metal2", .4)
+    # seat
+    seat_long([(P[0] + 5, st + 4, 5.0, 2.6, 10, 3, .2), (P[0] - 2, st + 4.6, 8.2, 4.4, 4, 3.4, .2), (P[0] - 22, st + 4.8, 9.4, 4.8, 0, 3.8, .2), (P[0] - 44, st + 5.4, 9.2, 4.6, -3, 3.8, .2), (P[0] - 58, st + 7.0, 6.6, 3.0, -8, 3.2, .2)])
+    for i in range(8): box(P[0] - 6 - i * 6, st + 9.2 + i * .1, 0, .5, .5, 15, 0, "dark", .15)
+    rows = []
+    for x, dy in ((-1, -3.4), (-.8, -.8), (0, .3), (.8, -.8), (1, -3.4)):
+        rows.append([(R[0] + 27 * math.sin(a), R[1] + 1 + 31 * math.cos(a) + dy, x * 6.6) for a in (.75, .25, -.3, -.85, -1.35)])
+    skin(rows, .5, "dark", 5, 3)
+    shock((P[0] - 7, st - 5, 0), (P[0] - 11, P[1] + 13, 0), 2.8, False)
+    for s in (-1, 1):
+        d = 1 if s > 0 else -1
+        tube([(P[0] + 6, P[1], s * 7.8), (P[0] + 6 + d * 7, P[1] - d * 9, s * 11)], 1.0, "metal2", 3, 8); box(P[0] + 6 + d * 7, P[1] - d * 9, s * 16, 7, 2, 9, 0, "dark", .5)
+    tube([(P[0] - 1, P[1] - 1, -8), (P[0] - 6, P[1] - 12, -12), (P[0] - 9, P[1] - 19, -15)], .8, "metal2", 3, 8)
+    box(P[0] - 62, st + 2.6, 0, 3, 3.4, 9, 0, "tail", .8)
+
+def scooter(o):
+    """Big folding e-scooter: deck, tall stem, short fat tyres."""
+    R, F = o["R"], o["F"]
+    for g, c in (("front", F), ("rear", R)):
+        group(g); tyre(c, 14, 9.4, 7.8, "trail", 40); cast(c, 7.8, 6.6, 5, 4.4, 9, False, 1.8); disc(c, 6.4, 5.4)
+    group("fork"); D = (F[0] - 13, 32)
+    for s in (-1, 1):
+        plate([(F[0] - 2.4, F[1] - 2.4), (F[0] + 3, F[1] - 1.5), (F[0] + 2.6, F[1] + 3), (F[0] - 10, 26), (F[0] - 15, 25), (F[0] - 14, 21)], s * 7.4, 2.4, "metal2", .7)
+        spring((F[0] - 2, F[1] + 4, s * 7.4), (D[0] + 3, 36, s * 7.4), 2.4, 6, .5); cyl((F[0] - 1, F[1] + 2, s * 7.4), (D[0] + 3, 37, s * 7.4), 1.0, "metal")
+    plate([(D[0] - 7, 22), (D[0] + 3, 21), (D[0] + 6, 38), (D[0] + 1, 42), (D[0] - 7, 40)], 0, 13, "fork", 1.6, seg=3)
+    a, b = np.array((D[0], 38, 0.)), np.array((D[0] - 17, 112, 0.))
+    cyl(a, a + (b - a) * .72, 2.9, "fork", bevel=.3); cyl(a + (b - a) * .70, b, 2.3, "metal2"); cyl(a + (b - a) * .67, a + (b - a) * .74, 3.6, "dark", bevel=.4)
+    box(D[0] - 2, 47, 0, 7, 7, 8, 13, "dark", 1.4); tube([(D[0] + 3, 46, 3), (D[0] + 6, 52, 3)], .8, "accent")
+    h = b
+    tube([(h[0] - 3, h[1] + 1, -31), (h[0] - .5, h[1] + .4, -12), (h[0], h[1], 0), (h[0] - .5, h[1] + .4, 12), (h[0] - 3, h[1] + 1, 31)], 1.5, "fork", 5, 12)
+    for s in (-1, 1):
+        g0, g1 = np.array((h[0] - 1.8, h[1] + .7, s * 19.)), np.array((h[0] - 3.1, h[1] + 1.1, s * 32.))
+        cyl(g0, g1, 1.9, "rubber", sides=14, bevel=.3)
+        for k in range(6): cyl(g0 + (g1 - g0) * (k + .4) / 6, g0 + (g1 - g0) * (k + .7) / 6, 2.1, "rubber", sides=14)
+        box(h[0] - .5, h[1] + .5, s * 15, 4.5, 3.4, 4, 0, "dark", 1)
+        tube([(h[0] + 1.8, h[1] - .5, s * 15), (h[0] + 4, h[1] - 1, s * 20), (h[0] + 2.6, h[1] - 1.4, s * 28)], .6, "metal", 4, 8, flat=.7)
+        tube([(h[0] + 1, h[1], s * 13), (h[0] + 7, h[1] - 12, s * 5), (D[0] + 1, 70, s * 3.4), (D[0] + 7, 42, s * 5), (F[0] - 1, F[1] + 5, s * 6)], .35, "rubber", 6, 6)
+    box(h[0] - 1, h[1] + 2.6, 0, 6, 3.4, 8, 20, "dark", .8); box(h[0] - 1.8, h[1] + 4.4, 0, 4.6, .4, 6.8, 20, "screen", .1)
+    cyl((D[0] + 3, 55, 0), (D[0] + 7, 55, 0), 4.2, "dark", sides=24, bevel=.6); ball(D[0] + 7, 55, 0, .9, 3.6, 3.6, "light", 20)
+    rows = [[(F[0] + 16.4 * math.sin(a) - 0, F[1] + 16.6 * math.cos(a) + dy, x * 5.2) for a in (1.0, .4, -.3, -.8)] for x, dy in ((-1, -1.6), (0, 0), (1, -1.6))]
+    skin(rows, .5, "body", 5, 4)
+    group("rear"); 
+    for s in (-1, 1):
+        plate([(R[0] - 3, R[1] - 2), (R[0] - 3, R[1] + 2.4), (R[0] + 10, 21), (R[0] + 20, 24), (R[0] + 21, 18), (R[0] + 8, 14.6)], s * 7.4, 2.4, "metal2", .7)
+        spring((R[0] + 5, R[1] + 5, s * 7.4), (R[0] + 17, 28, s * 7.4), 2.2, 5, .5)
+    rows = [[(R[0] + 16.4 * math.sin(a), R[1] + 16.6 * math.cos(a) + dy, x * 5.2) for a in (.7, .1, -.6, -1.2, -1.6)] for x, dy in ((-1, -1.6), (0, 0), (1, -1.6))]
+    skin(rows, .5, "body", 5, 4)
+    group("body"); L0, L1 = R[0] + 17, F[0] - 18
+    loft([(L0, 21, 9.5, 5.4, 0, 6, 0), (L0 + 5, 20.6, 11.6, 6.6, 0, 7, 0), (L1 - 6, 20.6, 11.6, 6.6, 0, 7, 0), (L1, 22, 9.0, 6.4, 0, 6, 0)], "frame", 4, 32)
+    plate([(L0 + 2, 27), (L1 - 3, 27), (L1 - 3, 27.8), (L0 + 2, 27.8)], 0, 20.5, "rubber", .3)
+    for i in range(16): box(L0 + 6 + i * 3.4, 28, 0, 1.2, .5, 18, 0, "rubber", 0)
+    for s in (-1, 1): box((L0 + L1) / 2, 20.6, s * 11.9, L1 - L0 - 14, 1.4, .8, 0, "accent2", .3)
+    plate([(L0 + 6, 27), (L0 - 1, 37), (L0 - 5, 37), (L0 - 1, 25)], 0, 17, "body", .8)
+    box(L0 - 2, 23, 0, 2, 2.4, 14, 0, "tail", .6)
+    tube([(L0 + 14, 14, -10), (L0 + 10, 7, -13), (L0 + 6, 2, -15)], .8, "metal2", 3, 8)
