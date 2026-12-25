@@ -2,7 +2,7 @@
 local fs, serde, roblox, process = require("@lune/fs"), require("@lune/serde"), require("@lune/roblox"), require("@lune/process")
 local luau = require("@lune/luau")
 local function load(name)
-	return luau.load(fs.readFile("src/shared/" .. name .. ".luau"), { debugName = name, environment = setmetatable({ Vector3 = roblox.Vector3, CFrame = roblox.CFrame, require = function(path) return load(string.match(path, "(%w+)$")) end }, { __index = getfenv() }) })()
+	return luau.load(fs.readFile("src/shared/" .. name .. ".luau"), { debugName = name, environment = setmetatable({ Vector3 = roblox.Vector3, CFrame = roblox.CFrame, script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }, require = function(path) return load(string.match(path, "(%w+)$")) end }, { __index = getfenv() }) })()
 end
 local CityMap, out = load("CityMap"), {}
 load("CityParts").build(function(piece, group)

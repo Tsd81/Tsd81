@@ -1,6 +1,6 @@
 -- Everything that stands in the city, as a list of plain pieces. World.luau turns it into parts;
 -- the preview pictures are drawn from the same list. The road surface is Y = 0, north is -Z.
-local CityMap = require("./CityMap")
+local CityMap = require(script.Parent.CityMap)
 local CityParts = {}
 
 local V, C, A, rad = Vector3.new, CFrame.new, CFrame.Angles, math.rad
