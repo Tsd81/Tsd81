@@ -359,8 +359,8 @@ function Logic.balance(angle, turn, throttle, brake, pull, kmh, stats, hard, ass
 	if angle > scrape then
 		force -= 5 * (angle - scrape) -- the fender on the road carries some of the weight
 	end
-	if assist and angle > 20 and brake < 0.1 then
-		-- Help for new riders: the bike looks for the balance point by itself, but not strongly
+	if assist and angle > 20 and angle < scrape and brake < 0.1 then
+		-- Help for new riders: the bike looks for the balance point by itself. On the fender they are on their own
 		local target = W.Balance + (if throttle > 0.5 then 9 else -3)
 		force += (target - angle) * fall * 1.5 - W.Throttle * power * throttle * 0.72
 	end

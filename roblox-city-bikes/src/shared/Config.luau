@@ -166,6 +166,24 @@ Config.Wheelie = {
 	AssistOn = 1, -- 1 = easy balance help for new riders, 0 = none (each player can change it in Settings)
 }
 
+-- How the bikes drive (studs and seconds). Change with care, the tests check that riding stays playable.
+Config.Motion = {
+	Accel = 22, -- times accel of the vehicle
+	Brake = 70,
+	StoppieBrake = 34,
+	Drag = 6,
+	Climb = 26, -- how much hills slow down
+	Reverse = 9,
+	SteerSpeed = 3.6,
+	TurnMax = 2.7, -- radians per second at low speed
+	Lateral = 78, -- how hard a corner can be taken, times grip
+	SideHold = 9,
+	DriftHold = 1.7,
+	LeanMax = 48,
+	LeanGravity = 85,
+	CrashSpeed = 35, -- km/h into a wall
+}
+
 -- Money for tricks: dollars per second, before the combo multiplier ---------------------
 Config.Pay = { Wheelie = 9, Scrape = 24, Stoppie = 16, Drift = 8, Lean = 4, NearMiss = 20, Air = 14 }
 Config.Tricks = {
