@@ -70,7 +70,7 @@ function H.environment(fakes, extra, changes)
 		for key, value in extra do env[key] = value end
 		local source = item.Source
 		-- Lune keeps CFrame and Position of a part apart; Roblox does not
-		source = source:gsub("(%f[%w]hull)%.Position", "%1.CFrame.Position"):gsub("(%f[%w]root)%.Position", "%1.CFrame.Position")
+		source = source:gsub("(%f[%w]hull)%.Position", "%1.CFrame.Position"):gsub("(%f[%w]root)%.Position", "%1.CFrame.Position"):gsub("(%f[%w]head)%.Position", "%1.CFrame.Position")
 		if changes and changes[item.Name] then source = changes[item.Name](source) end
 		return luau.load(luau.compile(source), { debugName = item.Name, environment = env })()
 	end
