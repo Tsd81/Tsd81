@@ -129,3 +129,16 @@ def tree(o):
             p = q.co.copy(); n = math.sin(p.x * 7 + ph[0]) * math.sin(p.y * 7 + ph[1]) * math.sin(p.z * 7 + ph[2]) * .16 + rng.uniform(-.09, .09)
             q.co = c + Vector((p.x, p.y, p.z * .84)) * r * (1 + n) * S
         kit._obj(bm, "leaf", smooth=False)
+
+def palm(o):
+    group("trunk"); rng = np.random.default_rng(3)
+    P = [(0, 0, 0), (6, 160, 2), (22, 380, 4), (52, 600, 6), (70, 700, 6)]
+    tube(P, [22, 16, 14, 12, 11], "wood", 5, 9)
+    group("leaves"); T = P[-1]
+    for k in range(11):
+        a = k / 11 * 2 * math.pi + rng.uniform(-.15, .15); L = rng.uniform(260, 320); up = rng.uniform(50, 95); w = 34
+        at = lambda d, y, q: (T[0] + math.cos(a) * d - math.sin(a) * q, T[1] + y, T[2] + math.sin(a) * d + math.cos(a) * q)
+        line = [(8, 4, 5), (L * .3, up, w), (L * .65, up * .8, w), (L * .9, -up * .3, w * .6), (L, -up * 1.2, 4)]
+        skin([[at(d, y - 16 * (q / w if w else 0), q) for d, y, q in line], [at(d, y + 6, 0) for d, y, q in line], [at(d, y - 16 * (q / w), -q) for d, y, q in line]], 2, "leaf", 3, 2)
+    for k in range(5):
+        a = k / 5 * 6.28; ball(T[0] + math.cos(a) * 16, T[1] - 8, T[2] + math.sin(a) * 16, 11, 12, 11, "wood", 10)

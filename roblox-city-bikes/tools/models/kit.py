@@ -7,6 +7,11 @@ from mathutils import Vector, Matrix
 S = 0.01  # cm to blender metres
 pieces = []  # (object, zone, group)
 state = {"group": "body"}
+marks = {"tyres": [], "pegs": []}
+import os
+D = float(os.environ.get("DETAIL", 1))  # below 1: fewer sides and steps, for the game
+
+def few(n, low=5): return n if D >= 1 else max(low, int(round(n * D)))
 
 def v(p):
     f, y, x = (list(p) + [0])[:3]
@@ -14,7 +19,7 @@ def v(p):
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    pieces.clear()
+    pieces.clear(); marks["tyres"].clear(); marks["pegs"].clear()
     state["group"] = "body"
 
 def group(name): state["group"] = name
@@ -25,8 +30,8 @@ def _obj(bm, zone, smooth=True, bevel=0, seg=2, angle=35):
     bm.to_mesh(mesh); bm.free()
     ob = bpy.data.objects.new("o", mesh)
     bpy.context.scene.collection.objects.link(ob)
-    if bevel:
-        m = ob.modifiers.new("b", "BEVEL"); m.width = bevel * S; m.segments = seg
+    if bevel and (D >= 1 or bevel >= 1.2):
+        m = ob.modifiers.new("b", "BEVEL"); m.width = bevel * S; m.segments = seg if D >= 1 else 1
         m.limit_method = "ANGLE"; m.angle_limit = math.radians(30)
         m.harden_normals = False
     for p in mesh.polygons: p.use_smooth = smooth
@@ -68,6 +73,7 @@ def mirror(fn, *a, **k):
 def tube(points, radius, zone="metal", steps=5, sides=10, smooth=True, caps=True, flat=1.0):
     """Round tube through points. radius: a number or one per point. flat < 1 squashes it sideways."""
     if np.isscalar(radius): radius = [radius] * len(points)
+    if D < 1: sides = max(4 if max(radius) < 1 else 5, few(sides, 4)) if max(radius) < 4 else few(sides, 7); steps = few(steps, 2)
     pts = [tuple((list(p) + [0])[:3]) + (r,) for p, r in zip(points, radius)]
     path = spline(pts, steps) if smooth and len(pts) > 2 else [np.array(p, float) for p in pts]
     bm = bmesh.new()
@@ -90,6 +96,7 @@ def tube(points, radius, zone="metal", steps=5, sides=10, smooth=True, caps=True
 
 def cyl(a, b, r, zone="metal", r2=None, sides=20, bevel=0.0):
     r2 = r if r2 is None else r2
+    if D < 1: sides = few(sides, 5 if r < 1.5 else 8 if r < 4 else 12)
     bm = bmesh.new()
     A, B = v(a), v(b)
     d = (B - A).normalized()
@@ -103,6 +110,7 @@ def cyl(a, b, r, zone="metal", r2=None, sides=20, bevel=0.0):
 
 def lathe(center, profile, zone, sides=40, closed=True, axis="x", tilt=None):
     """Turn a profile [(radius, across)] around the axle."""
+    if D < 1: sides = few(sides, 14)
     bm = bmesh.new()
     c = v(center)
     rings = []
@@ -119,6 +127,7 @@ def lathe(center, profile, zone, sides=40, closed=True, axis="x", tilt=None):
 
 def plate(outline, x, thick, zone, bevel=0.3, steps=0, holes=(), seg=2, angle=35):
     """Flat outline [(f, y)] extruded across the bike, centred on x."""
+    if D < 1 and steps: steps = few(steps, 2)
     pts = spline(outline, steps, True) if steps else outline
     def solid(points, w):
         bm = bmesh.new()
@@ -133,8 +142,8 @@ def plate(outline, x, thick, zone, bevel=0.3, steps=0, holes=(), seg=2, angle=35
         cut = _obj(solid(h, thick * 3 + 10), zone); pieces.pop()
         m = ob.modifiers.new("cut", "BOOLEAN"); m.object = cut; m.operation = "DIFFERENCE"; m.solver = "EXACT"
         cut.hide_render = True; cut["cut"] = 1
-    if bevel:
-        m = ob.modifiers.new("b", "BEVEL"); m.width = bevel * S; m.segments = seg; m.limit_method = "ANGLE"; m.angle_limit = math.radians(30)
+    if bevel and (D >= 1 or bevel >= 1.2):
+        m = ob.modifiers.new("b", "BEVEL"); m.width = bevel * S; m.segments = seg if D >= 1 else 1; m.limit_method = "ANGLE"; m.angle_limit = math.radians(30)
     return ob
 
 def circle(f, y, r, n=20):
@@ -142,6 +151,7 @@ def circle(f, y, r, n=20):
 
 def skin(grid, thick, zone, nu=6, nv=4, bevel=0.0, angle=50):
     """Smooth thin panel through a grid of control points [row][column] = (f, y, x)."""
+    if D < 1: nu, nv = few(nu, 2), few(nv, 2)
     rows = [spline(r, nu) for r in grid]
     cols = [spline([r[i] for r in rows], nv) for i in range(len(rows[0]))]
     bm = bmesh.new()
@@ -158,6 +168,7 @@ def skin(grid, thick, zone, nu=6, nv=4, bevel=0.0, angle=50):
 def loft(rings, zone, steps=5, sides=24, power=2.6, cap=True, angle=50):
     """Closed body. rings: (f, y, half width, half height, tilt degrees, power, flat bottom 0..1)."""
     R = [tuple(r) + (0, power, 0)[len(r) - 4:] if len(r) < 7 else tuple(r) for r in rings]
+    if D < 1: sides, steps = few(sides, 12), few(steps, 2)
     path = spline(R, steps)
     bm = bmesh.new(); V = []
     for f, y, w, h, tilt, pw, flat in path:
@@ -191,6 +202,7 @@ def box(f, y, x, long, high, wide, tilt=0, zone="dark", bevel=0.4, seg=2):
     return _obj(bm, zone, bevel=bevel, seg=seg)
 
 def ball(f, y, x, rf, ry, rx, zone, sides=20):
+    if D < 1: sides = few(sides, 8)
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=sides, v_segments=max(8, sides // 2), radius=1)
     for q in bm.verts: q.co = v((f, y, x)) + Vector((q.co.x * rx, q.co.y * rf, q.co.z * ry)) * S
@@ -208,6 +220,7 @@ def blocks(items, zone, taper=0.82):
 # ---- Wheels -----------------------------------------------------------------------------------
 def tyre(c, R, width, rim, kind="knob", sides=48):
     """R: outside radius, rim: rim radius, width: tyre width."""
+    marks["tyres"].append((tuple(c), R, width, rim, kind, state["group"]))
     w = width / 2; h = R - rim
     knob = {"knob": 1.3, "trail": 0.9, "atv": 1.8}.get(kind, 0)
     r = R - knob
@@ -216,7 +229,7 @@ def tyre(c, R, width, rim, kind="knob", sides=48):
     for x, k in ((-.66, 0), (-.86, .12), (-1.0, .36), (-1.0, .56), (-.88, .78), (-.62, .92), (-.32, .985), (0, 1), (.32, .985), (.62, .92), (.88, .78), (1.0, .56), (1.0, .36), (.86, .12), (.66, 0), (0, .06)):
         if kind == "atv": k = k if k < .7 else {.78: .9, .92: .97, .985: 1, 1: 1}[k]
         prof.append((rim + (r - rim) * k, x * w))
-    lathe(c, prof, "rubber", sides)
+    lathe(c, prof if D >= 1 else [prof[i] for i in (0, 2, 3, 5, 7, 9, 11, 12, 14)], "rubber", sides)
     C = v(c)
     items = []
     def surf(x):
@@ -228,7 +241,7 @@ def tyre(c, R, width, rim, kind="knob", sides=48):
         m = Matrix.Translation(C) @ Matrix.Rotation(-t, 4, "X") @ Matrix.Translation(Vector((x * w * S, 0, (surf(x) - .25) * S))) @ Matrix.Rotation(math.radians(lean), 4, "Y")
         items.append((m, (sx, sy, sz + .25)))
     if kind == "knob":
-        n = 36
+        n = 36 if D >= 1 else 26
         for i in range(n):
             t = i / n * 2 * math.pi; d = math.pi / n
             if i % 2: put(t, -.2, w * .3, 2.2, knob); put(t, .2, w * .3, 2.2, knob)
@@ -237,7 +250,7 @@ def tyre(c, R, width, rim, kind="knob", sides=48):
                 put(t + d * (i % 2), s * .56, w * .27, 2.3, knob); 
                 put(t + d * (1 - i % 2), s * .86, w * .22, 2.5, knob * .9)
     elif kind == "trail":
-        n = 40
+        n = 40 if D >= 1 else 26
         for i in range(n):
             t = i / n * 2 * math.pi; d = math.pi / n
             put(t, .0, w * .34, 2.6, knob)
@@ -292,13 +305,15 @@ def disc(c, r, x, thick=.4, zone="disc", inner=.62, holes=12):
         t = i / 6 * 2 * math.pi
         tube([(c[0] + math.sin(t) * 3, c[1] + math.cos(t) * 3, x), (c[0] + math.sin(t + .35) * r * .68, c[1] + math.cos(t + .35) * r * .68, x)], .75, "metal2", sides=6, flat=.35)
     bm = bmesh.new(); C = v(p)
-    for i in range(24):
+    n = 24 if D >= 1 else 0
+    for i in range(n):
         t = i / 24 * 2 * math.pi; q = r * (.73 if i % 2 else .88)
         for s in (-1, 1):
             m = C + Vector((s * (thick/2 + .02) * S, math.sin(t) * q * S, math.cos(t) * q * S))
             f = [bm.verts.new(m + Vector((0, math.sin(a), math.cos(a))) * .42 * S) for a in np.linspace(0, 2*math.pi, 8, endpoint=False)]
             bm.faces.new(f if s < 0 else f[::-1])
-    o = _obj(bm, "dark", smooth=False)
+    if n: _obj(bm, "dark", smooth=False)
+    else: bm.free()
 
 def chain(a, ra, b, rb, x, zone="metal"):
     """Chain around two sprockets."""
@@ -310,26 +325,26 @@ def chain(a, ra, b, rb, x, zone="metal"):
     path = [v(p) for p in pts]
     out = []
     for p, q in zip(path, path[1:]):
-        n = max(1, round((q - p).length / (1.6 * S)))
+        n = max(1, round((q - p).length / ((1.6 if D >= 1 else 3.4) * S)))
         out += [(p + (q - p) * i / n, (q - p).normalized()) for i in range(n)]
     for i, (p, d) in enumerate(out):
         s = Vector((1, 0, 0)); u = d.cross(s); wd = (.95 if i % 2 else .6) * S
-        L = .95 * S; h = .55 * S
+        L = (.95 if D >= 1 else 1.7) * S; h = .55 * S
         q = [bm.verts.new(p + d * L * j + u * h * k + s * wd * m) for m in (-1, 1) for j, k in ((-1,-1),(1,-1),(1,1),(-1,1))]
         for f in ((0,1,2,3), (4,5,6,7), (0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7)): bm.faces.new([q[k] for k in f])
     _obj(bm, zone, smooth=False)
 
 def sprocket(c, r, x, zone="metal"):
-    n = max(10, int(r * 3))
+    n = max(10, int(r * (3 if D >= 1 else 1.8)))
     out = []
     for i in range(n * 2):
         t = i / (n * 2) * 2 * math.pi; q = r if i % 2 else r - .9
         out.append((c[0] + math.sin(t) * q, c[1] + math.cos(t) * q))
-    holes = [circle(c[0] + math.sin(t) * r * .62, c[1] + math.cos(t) * r * .62, r * .2, 10) for t in np.linspace(0, 2*math.pi, 6, endpoint=False)] if r > 6 else []
+    holes = [circle(c[0] + math.sin(t) * r * .62, c[1] + math.cos(t) * r * .62, r * .2, 10) for t in np.linspace(0, 2*math.pi, 6, endpoint=False)] if r > 6 and D >= 1 else []
     plate(out, x, .5, zone, bevel=0, holes=holes)
 
 def spring(a, b, r, turns=8, wire=.55, zone="accent"):
     A, B = np.array(a, float), np.array(b, float)
     d = (B - A) / np.linalg.norm(B - A); s = np.array((0, 0, 1.0)); u = np.cross(d, s); u /= np.linalg.norm(u); s = np.cross(u, d)
-    n = turns * 10
-    tube([A + (B - A) * i / n + (u * math.cos(i / 10 * 2*math.pi) + s * math.sin(i / 10 * 2*math.pi)) * r for i in range(n + 1)], wire, zone, steps=1, sides=6, smooth=False)
+    k = 10 if D >= 1 else 6; n = turns * k
+    tube([A + (B - A) * i / n + (u * math.cos(i / k * 2*math.pi) + s * math.sin(i / k * 2*math.pi)) * r for i in range(n + 1)], wire, zone, steps=1, sides=6 if D >= 1 else 4, smooth=False)

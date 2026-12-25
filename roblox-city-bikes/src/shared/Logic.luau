@@ -30,7 +30,7 @@ end
 
 -- Saved data -------------------------------------------------------------------------
 function Logic.newVehicle()
-	return { up = {}, light = "off", lights = {}, paint = {}, paints = {} }
+	return { up = {}, light = "off", lights = {}, paint = {}, paints = {}, tire = "stock", tires = {} }
 end
 
 function Logic.newProfile()
@@ -47,7 +47,8 @@ function Logic.newProfile()
 		assist = true,
 		helmet = "open",
 		outfit = "hoodie",
-		gear = {}, -- bought helmets and clothes, as helmet_key and outfit_key
+		goggles = "none",
+		gear = {}, -- bought helmets and clothes, as helmet_key, outfit_key, goggles_key
 	}
 end
 
@@ -78,6 +79,9 @@ function Logic.repair(data)
 		if not find(Config.Lights, own.light) then
 			own.light = "off"
 		end
+		if not find(Config.TireTypes, own.tire) then
+			own.tire = "stock"
+		end
 	end
 	if not data.vehicles[Config.Starter] then
 		data.vehicles[Config.Starter] = Logic.newVehicle()
@@ -90,6 +94,9 @@ function Logic.repair(data)
 	end
 	if not find(Config.Outfits, data.outfit) then
 		data.outfit = "own"
+	end
+	if not find(Config.Goggles, data.goggles) then
+		data.goggles = "none"
 	end
 	if not find(Config.Police.Levels, data.level) then
 		data.level = "easy"
@@ -182,9 +189,26 @@ function Logic.choosePaint(profile, part, key)
 	return true, zone.name .. ": " .. paint.name
 end
 
--- kind: "helmet" or "outfit"
+function Logic.chooseTire(profile, key)
+	local own, tire = profile.vehicles[profile.current], find(Config.TireTypes, key)
+	if not tire then
+		return false, "Unknown tires"
+	elseif vehicles[profile.current].kind == "Scooter" and key ~= "stock" then
+		return false, "The scooter only has its own tires"
+	end
+	if tire.price > 0 and not own.tires[key] then
+		if not pay(profile, tire.price) then
+			return false, "Not enough cash"
+		end
+		own.tires[key] = true
+	end
+	own.tire = key
+	return true, tire.name .. " fitted"
+end
+
+local gearLists = { helmet = Config.Helmets, outfit = Config.Outfits, goggles = Config.Goggles }
 function Logic.chooseGear(profile, kind, key)
-	local list = if kind == "helmet" then Config.Helmets elseif kind == "outfit" then Config.Outfits else nil
+	local list = gearLists[kind]
 	local item = list and find(list, key)
 	if not item then
 		return false, "Unknown item"
@@ -227,7 +251,9 @@ function Logic.commas(value)
 end
 
 -- What a vehicle can do, with its upgrades ------------------------------------------------
-function Logic.stats(key, up, boostPack)
+-- extra: { boost = pass owned, tire = tire type, dirt = riding on dirt, scrape = angle of the model }
+function Logic.stats(key, up, extra)
+	extra = extra or {}
 	local item = vehicles[key] or vehicles[Config.Starter]
 	up = up or {}
 	local function level(name)
@@ -235,13 +261,19 @@ function Logic.stats(key, up, boostPack)
 	end
 	local wanted = item.speed * (1 + Config.SpeedPerMotor * level("motor") + Config.SpeedPerBattery * level("battery") + Config.SpeedPerController * level("controller"))
 	local speed = math.min(wanted, Config.MaxSpeed)
+	-- Factory tires fit what the vehicle was made for
+	local tire = find(Config.TireTypes, extra.tire or "stock") or Config.TireTypes[1]
+	local street = item.shape == "street" or item.shape == "sport" or item.shape == "supermoto"
+	local road, dirt = tire.road or (if street then 1.12 else 1), tire.dirt or (if street then 0.65 else 1.1)
+	local W = Config.Wheelie
 	return {
+		scrape = math.clamp(extra.scrape or W.Scrape, W.ScrapeMin, W.ScrapeMax),
 		speed = speed,
 		accel = item.accel * (1 + Config.AccelPerController * level("controller")) * (1 + Config.AccelOverMax * (wanted / speed - 1)),
 		brake = 1 + Config.BrakePerLevel * level("brakes"),
-		grip = item.grip * (1 + Config.GripPerLevel * level("tires")),
+		grip = item.grip * (1 + Config.GripPerLevel * level("tires")) * (if extra.dirt then dirt else road),
 		balance = item.balance * (1 + Config.BalancePerLevel * level("suspension")),
-		boost = (Config.BoostSeconds + Config.BoostPerBattery * level("battery")) * (if boostPack then 2 else 1),
+		boost = (Config.BoostSeconds + Config.BoostPerBattery * level("battery")) * (if extra.boost then 2 else 1),
 		recharge = Config.BoostRecharge * (1 - 0.08 * level("battery")),
 	}
 end
@@ -325,8 +357,9 @@ function Logic.balance(angle, turn, throttle, brake, pull, kmh, stats, hard, ass
 	force += W.Throttle * power * throttle
 	force -= W.Brake * brake
 	force += 60 * pull
-	if angle > W.Scrape then
-		force -= 5 * (angle - W.Scrape) -- the fender on the road carries some of the weight
+	local scrape = stats.scrape or W.Scrape
+	if angle > scrape then
+		force -= 5 * (angle - scrape) -- the fender on the road carries some of the weight
 	end
 	if assist and angle > 20 and brake < 0.1 then
 		-- Help for new riders: the bike looks for the balance point by itself, but not strongly

@@ -1,5 +1,5 @@
 """Which builder and which measures each vehicle uses."""
-import kit, dirt, road, quad, traffic
+import kit, dirt, road, quad, traffic, gear
 MX = dict(R=(0, 34), F=(148, 35), pivot=(58, 41))
 LT = dict(R=(0, 32), F=(127, 32.5), pivot=(48, 38), rake=25, clamp=84, clampgap=15, legs=8.6, tube=2.4, nose="lamp", bars=37, rise=9, fdisc=11, rdisc=10, armw=8, armh=3, rs=9.5, guards=False, fenderlen=.86, pad=False)
 MN = dict(R=(0, 26), F=(116, 26), pivot=(44, 30), rake=25, clamp=76, clampgap=13, legs=7.6, tube=2.1, nose="round", bars=34, rise=12, fdisc=9, guards=False, fenderlen=.62, pad=False)
@@ -29,7 +29,12 @@ FLEET = {
 OTHER = {
   "sedan": (traffic.car, traffic.SEDAN), "suv": (traffic.car, traffic.SUV), "hatch": (traffic.car, traffic.HATCH),
   "police": (traffic.car, dict(traffic.SEDAN, police=True)), "heli": (traffic.heli, {}),
+  "h_open": (gear.open_, {}), "h_full": (gear.full, {}), "h_cross": (gear.cross, {}), "h_mohawk": (gear.mohawk, {}), "h_crown": (gear.crown, {}), "goggles": (gear.goggles, {}),
+  "policebike": (road.police, dict()),
+  "palm": (traffic.palm, {}),
   "tree1": (traffic.tree, dict(seed=1, high=560)), "tree2": (traffic.tree, dict(seed=5, high=460)),
 }
+OTHER["policebike"] = (road.police, dict(FLEET["mt07"][1]))
 def make(key):
+    key = key.replace("_still", "")
     kit.reset(); fn, o = (FLEET.get(key) or OTHER[key]); fn(dict(o))

@@ -7,31 +7,33 @@ Config.StudsPerKmh = 0.8 -- how many studs per second one km/h on the speedomete
 
 -- Vehicles ---------------------------------------------------------------------------
 -- speed: km/h as sold. accel: 1 = calm, 3 = brutal. grip: cornering. balance: how forgiving the wheelie is (1 = hard, 2 = easy).
--- shape picks the model: scooter, mini, light (e-moto), dirt, street, sport, supermoto, quad.
+-- shape picks the simple spare model: scooter, mini, light (e-moto), dirt, street, sport, supermoto, quad.
+-- Every vehicle is sold black; Config.StockColors holds that look.
 Config.Vehicles = {
-	{ key = "spark", name = "Tutto Spark 48", kind = "Electric", shape = "mini", price = 0, speed = 60, accel = 1.05, grip = 1.0, balance = 1.8, color = { 255, 106, 26 }, scale = 0.84 },
-	{ key = "g4", name = "Kuki G4 Scooter", kind = "Scooter", shape = "scooter", price = 1000, speed = 70, accel = 1.1, grip = 0.95, balance = 1.5, color = { 34, 36, 40 }, scale = 1 },
-	{ key = "gt54", name = "Riders GT-54", kind = "Electric", shape = "mini", price = 4000, speed = 79, accel = 1.2, grip = 1.0, balance = 1.7, color = { 40, 120, 230 }, scale = 0.94 },
-	{ key = "falcon", name = "79 Hawk", kind = "Electric", shape = "light", price = 8000, speed = 90, accel = 1.45, grip = 1.05, balance = 1.6, color = { 232, 232, 236 }, scale = 0.97 },
-	{ key = "lightbee", name = "Sirron Light B", kind = "Electric", shape = "light", price = 12000, speed = 75, accel = 1.4, grip = 1.15, balance = 1.75, color = { 22, 24, 28 }, scale = 0.96 },
-	{ key = "xxx", name = "Talon XX", kind = "Electric", shape = "light", price = 14000, speed = 79, accel = 1.35, grip = 1.15, balance = 1.85, color = { 214, 38, 44 }, scale = 0.92 },
-	{ key = "eride", name = "E-Rider Pro", kind = "Electric", shape = "light", price = 20000, speed = 100, accel = 1.7, grip = 1.15, balance = 1.6, color = { 60, 190, 110 }, scale = 0.98 },
-	{ key = "ultrabee", name = "Sirron Ultra B", kind = "Electric", shape = "light", price = 30000, speed = 95, accel = 1.85, grip = 1.2, balance = 1.65, color = { 245, 190, 40 }, scale = 1.06 },
-	{ key = "komodo", name = "Talon Dragon", kind = "Electric", shape = "dirt", price = 40000, speed = 105, accel = 2.0, grip = 1.2, balance = 1.6, color = { 38, 150, 90 }, scale = 1.04 },
-	{ key = "stormbee", name = "Sirron Storm B", kind = "Electric", shape = "dirt", price = 50000, speed = 110, accel = 2.0, grip = 1.2, balance = 1.5, color = { 70, 82, 96 }, scale = 1.08 },
-	{ key = "varg", name = "Starck Wolf", kind = "Electric", shape = "dirt", price = 90000, speed = 142, accel = 2.8, grip = 1.3, balance = 1.45, color = { 236, 236, 240 }, scale = 1.1 },
-	{ key = "grom", name = "Hondo Gremlin 125", kind = "Petrol", shape = "street", price = 10000, speed = 97, accel = 1.1, grip = 1.15, balance = 1.9, color = { 220, 36, 36 }, scale = 0.86 },
-	{ key = "yz250", name = "Yama 250F", kind = "Petrol", shape = "dirt", price = 35000, speed = 130, accel = 1.9, grip = 1.2, balance = 1.55, color = { 30, 80, 210 }, scale = 1.08 },
-	{ key = "mt07", name = "Yama MT-7", kind = "Petrol", shape = "street", price = 45000, speed = 214, accel = 2.1, grip = 1.3, balance = 1.4, color = { 44, 62, 120 }, scale = 1.08 },
-	{ key = "sxf450", name = "KTX 450", kind = "Petrol", shape = "dirt", price = 55000, speed = 145, accel = 2.4, grip = 1.25, balance = 1.45, color = { 255, 102, 0 }, scale = 1.1 },
-	{ key = "smc690", name = "KTX 690 Moto", kind = "Petrol", shape = "supermoto", price = 70000, speed = 200, accel = 2.4, grip = 1.4, balance = 1.5, color = { 255, 110, 10 }, scale = 1.1 },
-	{ key = "r1", name = "Yama R-One", kind = "Petrol", shape = "sport", price = 120000, speed = 299, accel = 3.0, grip = 1.45, balance = 1.2, color = { 24, 60, 190 }, scale = 1.1 },
-	{ key = "trx250", name = "Hondo TR 250", kind = "ATV", shape = "quad", price = 15000, speed = 85, accel = 1.2, grip = 1.1, balance = 1.8, color = { 200, 40, 36 }, scale = 0.95 },
-	{ key = "banshee", name = "Yama Phantom", kind = "ATV", shape = "quad", price = 25000, speed = 120, accel = 1.9, grip = 1.1, balance = 1.5, color = { 240, 240, 244 }, scale = 1 },
-	{ key = "renegade", name = "Can-Do Rebel", kind = "ATV", shape = "quad", price = 50000, speed = 125, accel = 2.2, grip = 1.2, balance = 1.45, color = { 250, 200, 20 }, scale = 1.1 },
-	{ key = "raptor", name = "Yama Raider 700", kind = "ATV", shape = "quad", price = 65000, speed = 122, accel = 2.3, grip = 1.2, balance = 1.5, color = { 30, 70, 200 }, scale = 1.05 },
+	{ key = "spark", name = "Tutto Spark 48", kind = "Electric", shape = "mini", price = 0, speed = 60, accel = 1.05, grip = 1.0, balance = 1.8, },
+	{ key = "g4", name = "Kuki G4 Scooter", kind = "Scooter", shape = "scooter", price = 1000, speed = 70, accel = 1.1, grip = 0.95, balance = 1.5, },
+	{ key = "gt54", name = "Riders GT-54", kind = "Electric", shape = "mini", price = 4000, speed = 79, accel = 1.2, grip = 1.0, balance = 1.7, },
+	{ key = "falcon", name = "79 Hawk", kind = "Electric", shape = "light", price = 8000, speed = 90, accel = 1.45, grip = 1.05, balance = 1.6, },
+	{ key = "lightbee", name = "Sirron Light B", kind = "Electric", shape = "light", price = 12000, speed = 75, accel = 1.4, grip = 1.15, balance = 1.75, },
+	{ key = "xxx", name = "Talon XX", kind = "Electric", shape = "light", price = 14000, speed = 79, accel = 1.35, grip = 1.15, balance = 1.85, },
+	{ key = "eride", name = "E-Rider Pro", kind = "Electric", shape = "light", price = 20000, speed = 100, accel = 1.7, grip = 1.15, balance = 1.6, },
+	{ key = "ultrabee", name = "Sirron Ultra B", kind = "Electric", shape = "light", price = 30000, speed = 95, accel = 1.85, grip = 1.2, balance = 1.65, },
+	{ key = "komodo", name = "Talon Dragon", kind = "Electric", shape = "dirt", price = 40000, speed = 105, accel = 2.0, grip = 1.2, balance = 1.6, },
+	{ key = "stormbee", name = "Sirron Storm B", kind = "Electric", shape = "dirt", price = 50000, speed = 110, accel = 2.0, grip = 1.2, balance = 1.5, },
+	{ key = "varg", name = "Starck Wolf", kind = "Electric", shape = "dirt", price = 90000, speed = 142, accel = 2.8, grip = 1.3, balance = 1.45, },
+	{ key = "grom", name = "Hondo Gremlin 125", kind = "Petrol", shape = "street", price = 10000, speed = 97, accel = 1.1, grip = 1.15, balance = 1.9, },
+	{ key = "yz250", name = "Yama 250F", kind = "Petrol", shape = "dirt", price = 35000, speed = 130, accel = 1.9, grip = 1.2, balance = 1.55, },
+	{ key = "mt07", name = "Yama MT-7", kind = "Petrol", shape = "street", price = 45000, speed = 214, accel = 2.1, grip = 1.3, balance = 1.4, },
+	{ key = "sxf450", name = "KTX 450", kind = "Petrol", shape = "dirt", price = 55000, speed = 145, accel = 2.4, grip = 1.25, balance = 1.45, },
+	{ key = "smc690", name = "KTX 690 Moto", kind = "Petrol", shape = "supermoto", price = 70000, speed = 200, accel = 2.4, grip = 1.4, balance = 1.5, },
+	{ key = "r1", name = "Yama R-One", kind = "Petrol", shape = "sport", price = 120000, speed = 299, accel = 3.0, grip = 1.45, balance = 1.2, },
+	{ key = "trx250", name = "Hondo TR 250", kind = "ATV", shape = "quad", price = 15000, speed = 85, accel = 1.2, grip = 1.1, balance = 1.8, },
+	{ key = "banshee", name = "Yama Phantom", kind = "ATV", shape = "quad", price = 25000, speed = 120, accel = 1.9, grip = 1.1, balance = 1.5, },
+	{ key = "renegade", name = "Can-Do Rebel", kind = "ATV", shape = "quad", price = 50000, speed = 125, accel = 2.2, grip = 1.2, balance = 1.45, },
+	{ key = "raptor", name = "Yama Raider 700", kind = "ATV", shape = "quad", price = 65000, speed = 122, accel = 2.3, grip = 1.2, balance = 1.5, },
 }
 Config.Starter = "spark"
+Config.StockColors = { frame = { 34, 35, 39 }, body = { 18, 18, 21 }, seat = { 22, 22, 24 }, rims = { 24, 24, 27 }, fork = { 28, 28, 32 } }
 
 -- Upgrades: every vehicle has its own set. The cost is a share of the vehicle price, never below minCost.
 Config.Upgrades = {
@@ -134,6 +136,15 @@ Config.Outfits = {
 	{ key = "gold", name = "Outlaw Gold", price = 25000, top = { 26, 26, 30 }, arms = { 212, 160, 50 }, legs = { 26, 26, 30 }, gloves = { 212, 160, 50 }, boots = { 212, 160, 50 }, trim = { 212, 160, 50 } },
 }
 
+-- Goggles go with every helmet, also in first person
+Config.Goggles = {
+	{ key = "none", name = "No goggles", price = 0 },
+	{ key = "smoke", name = "Smoke Lens", price = 400, color = { 30, 32, 38 }, lens = { 60, 66, 76 } },
+	{ key = "blue", name = "Blue Mirror", price = 800, color = { 24, 24, 28 }, lens = { 40, 120, 255 } },
+	{ key = "fire", name = "Fire Mirror", price = 800, color = { 240, 240, 244 }, lens = { 255, 90, 30 } },
+	{ key = "gold", name = "Gold Mirror", price = 5000, color = { 24, 24, 28 }, lens = { 255, 196, 60 } },
+}
+
 -- Boost
 Config.BoostSeconds = 4
 Config.BoostPerBattery = 0.5
@@ -142,9 +153,11 @@ Config.BoostPower = 1.18
 
 -- Wheelie: the bike falls forward below the balance point and backward above it --------
 Config.Wheelie = {
-	Balance = 54, -- degrees of the balance point
-	Scrape = 66, -- from here the rear fender touches the road
-	Loop = 86, -- the bike goes over backwards
+	Balance = 58, -- degrees of the balance point
+	Scrape = 74, -- from here the rear fender touches the road (each model has its own, between ScrapeMin and ScrapeMax)
+	ScrapeMin = 72,
+	ScrapeMax = 80,
+	LoopOver = 13, -- degrees past the scrape: the bike goes over backwards
 	MinSpeed = 8, -- km/h needed to keep the front up
 	Start = 0.35, -- seconds before a wheelie counts
 	Gravity = 2.6, -- how fast the bike falls away from the balance point

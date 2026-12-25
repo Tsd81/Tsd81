@@ -63,23 +63,14 @@ function CityParts.build(add)
 	end
 
 	-- Street furniture -----------------------------------------------------------------------------
+	-- Trees are models; the World adds a hidden trunk to bump into
 	local function tree(x, y, z, seed, palm)
-		if palm then
-			local h = 24 + seed * 10
-			put("Cylinder", V(h, 1.7, 1.7), C(x, y + h / 2, z) * A(rad(seed * 6 - 3), 0, rad(90 + seed * 5)), { 138, 116, 88 }, "Wood")
-			for k = 0, 6 do
-				local turn = C(x, y + h, z) * A(0, rad(k * 360 / 7 + seed * 50), 0)
-				put("Block", V(1.8, 0.3, 7), turn * C(0, 0.8, -3.4) * A(rad(12), 0, 0), { 74, 122, 54 }, "Grass", soft)
-				put("Block", V(1.5, 0.3, 6), turn * C(0, -0.2, -8.8) * A(rad(-34), 0, 0), { 64, 110, 48 }, "Grass", soft)
-			end
-			return
-		end
-		local s = 0.85 + seed * 0.45
-		pole(x, y, z, 9 * s, 1.3 * s, { 96, 74, 54 }, "Wood")
-		local green = { 66 + seed * 26, 108 + seed * 18, 48 }
-		put("Ball", V(11, 9, 11) * s, C(x, y + 13 * s, z), green, "Grass", soft)
-		put("Ball", V(8, 7, 8) * s, C(x + 2.6 * s, y + 16.5 * s, z + 1.4 * s), { green[1] + 10, green[2] + 10, green[3] + 6 }, "Grass", soft)
-		put("Ball", V(8, 7, 8) * s, C(x - 3 * s, y + 11.5 * s, z - 2 * s), { green[1] - 8, green[2] - 10, green[3] - 4 }, "Grass", soft)
+		add({
+			tree = if palm then "palm" elseif seed > 0.5 then "tree1" else "tree2",
+			cframe = C(x, y, z) * A(0, seed * 40, 0),
+			scale = if palm then 0.95 + seed * 0.35 else 0.85 + seed * 0.45,
+			tint = seed,
+		}, group)
 	end
 	-- (dx, dz) points from the lamp to the road
 	local function lamp(x, y, z, dx, dz)

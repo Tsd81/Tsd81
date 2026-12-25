@@ -53,5 +53,5 @@ if __name__ == "__main__":
         ln = [ob for ob, z, g in kit.pieces]
         for a in an or ["90"]:
             p = [float(x) for x in a.split("/")]
-            if key in fleet.OTHER and len(p) == 1: p += {"heli": [16, 4, (0,-.9,1.5)]}.get(key, [9, 2.2, (0,0,2.6 if "tree" in key else .7)] if "tree" not in key else [14, 3, (0,0,2.6)])
+            if key in fleet.OTHER and len(p) == 1: p += {"heli": [16, 4, (0,-.9,1.5)], "policebike": [3.4, 1.2, (0,.7,.6)]}.get(key, [.9, .2, (0,0,.02)] if key[:2] == "h_" or key == "goggles" else [9, 2.2, (0,0,2.6 if "tree" in key else .7)] if "tree" not in key else [14, 3, (0,0,2.6)])
             camera(*p); bpy.context.scene.render.filepath = f"{OUT}/{key}_{int(p[0])}.png"; bpy.ops.render.render(write_still=True)

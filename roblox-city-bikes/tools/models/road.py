@@ -26,9 +26,9 @@ def mirrors(o, top, hx, fairing=False):
 
 def tail_bits(f, y, w=8):
     box(f, y, 0, 3, 3, w, 10, "tail", .9)
-    plate([(f + 4, y - 1), (f - 8, y - 15), (f - 14, y - 27), (f - 12, y - 27.6), (f - 4, y - 16), (f + 9, y - 3)], 0, 5, "dark", .6)
-    box(f - 13, y - 27, 0, 1, 11, 17, 24, "metal2", .4)
-    for s in (-1, 1): tube([(f, y - 10, s * 2), (f - 3, y - 10, s * 12)], .7, "dark"); ball(f - 3, y - 10, s * 13, 1.8, 1.7, 2.6, "accent", 12)
+    plate([(f + 4, y - 1), (f - 16, y - 13), (f - 28, y - 25), (f - 26, y - 26), (f - 12, y - 15), (f + 9, y - 3)], 0, 5, "dark", .6)
+    box(f - 27, y - 25, 0, 1, 11, 17, 34, "metal2", .4)
+    for s in (-1, 1): tube([(f - 7, y - 10, s * 2), (f - 10, y - 10, s * 12)], .7, "dark"); ball(f - 10, y - 10, s * 13, 1.8, 1.7, 2.6, "accent", 12)
 
 def grom(o):
     base(o); R, F, P = o["R"], o["F"], o["pivot"]; top = o["clamp"]; hx = fork_line(F, o["rake"], top) - 3
@@ -144,3 +144,15 @@ def sport(o):
     tube([(P[0] + 6, P[1] - 17, 3), (P[0] - 6, P[1] - 15, 9), (P[0] - 13, P[1] - 6, 14)], 2.8, "metal2", 5, 14)
     tube([(P[0] - 12, P[1] - 8, 13.4), (P[0] - 15, P[1] - 4, 14.4), (P[0] - 30, P[1] + 14, 18), (P[0] - 33, P[1] + 17.6, 18.6)], [3, 6, 6.4, 4.4], "metal2", 5, 20, flat=.8); cyl((P[0] - 32, P[1] + 16.6, 18.5), (P[0] - 35, P[1] + 20, 19), 2.6, "dark", bevel=.2)
     mirrors(o, top, hx, True)
+
+def police(o):
+    """The naked bike with a screen, boxes and lights."""
+    naked(o); F, top = o["F"], o["clamp"]; f = fork_line(F, o["rake"], top)
+    group("fork")
+    skin([[(f + 14, top + 2, -13), (f + 6, top + 18, -13), (f - 2, top + 34, -11)], [(f + 21, top + 2, 0), (f + 13, top + 20, 0), (f + 4, top + 39, 0)], [(f + 14, top + 2, 13), (f + 6, top + 18, 13), (f - 2, top + 34, 11)]], .5, "screen", 5, 5)
+    for s in (-1, 1): box(f + 14, top - 3, s * 12, 5, 6, 7, 10, "blue" if s > 0 else "red", 1.6)
+    group("body")
+    for s in (-1, 1):
+        loft([(16, 62, 5, 9, 0, 5, 0), (10, 62, 7.4, 12.6, 0, 5, 0), (-26, 62, 7.4, 12.6, 0, 5, 0), (-31, 62, 5, 9, 0, 5, 0)], "body", 3, 20); kit.pieces[-1][0].location.x = s * 25 * S
+        box(-8, 63, s * 33, 26, 7, .8, 0, "white", .2)
+    box(-22, 92, 0, 26, 14, 30, 0, "body", 2.4); tube([(-30, 98, 0), (-30, 118, 0)], 1, "metal2"); box(-30, 121, 4, 5, 6, 8, 0, "blue", 1.6); box(-30, 121, -4, 5, 6, 8, 0, "red", 1.6)
