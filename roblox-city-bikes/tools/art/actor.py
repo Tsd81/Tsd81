@@ -8,6 +8,7 @@ B=Matrix(((1,0,0),(0,0,-1),(0,1,0)))
 def conv(p): return Vector((p[0]*K,-p[2]*K,p[1]*K))
 def frame(m):
     M=(B@Matrix((m[3:6],m[6:9],m[9:12]))@B.transposed()).to_4x4(); M.translation=conv(m[:3]); return M
+for z,c in json.loads(os.environ.get("PAINT","{}")).items(): colors.STOCK[key][z]=tuple(c)      # PAINT='{"body":[r,g,b]}' paints zones
 fleet.make(key); n=len(kit.pieces)
 if key=="policebike": people.officer({})
 build.finish(); build.materials(key); bpy.context.view_layer.update()
