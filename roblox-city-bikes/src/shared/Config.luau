@@ -163,15 +163,19 @@ Config.Wheelie = {
 	RiseFast = 75, -- degrees per second up to Hold
 	RiseSlow = 9, -- degrees per second from Hold to the fender while the gas stays on
 	Sink = 13, -- degrees per second down without gas
-	BrakeSink = 110, -- degrees per second down with the rear brake
+	BrakeSink = 110, -- degrees per second down with the rear brake held
+	BrakeTouch = 38, -- the same for a short touch: a small correction
+	BrakeBite = 0.22, -- seconds from a touch to full force
 	Weight = 3.1, -- how quickly a bike follows the rider: small = heavy and lazy
 	FenderSeconds = 4, -- full gas on the fender for longer than this goes over backwards
 	Sway = 1.3, -- degrees of small natural movement
 	-- Turning on the rear wheel: only by leaning
-	LeanMax = 27, -- degrees
-	LeanSpeed = 2.7, -- how quickly the bike leans over
-	LeanTurn = 62, -- how much a lean turns the bike
-	LeanSafe = 17, -- leaning more than this costs height
+	LeanMax = 38, -- degrees
+	LeanSpeed = 7.5, -- how quickly the bike leans over: left to right takes about half a second
+	LeanTurn = 60, -- how much a lean turns the bike
+	LeanKick = 2.1, -- studs: the rear wheel swings out to the other side while the rider stays above the line
+	LeanSafe = 34, -- leaning more than this costs height
+	Coast = 0.55, -- high on the rear wheel the gas holds the balance and pushes less
 	-- Without balance help
 	Gravity = 2.6, -- how fast the bike falls away from the balance point
 	Throttle = 105, -- degrees per second squared that full throttle lifts with

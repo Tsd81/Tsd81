@@ -88,7 +88,7 @@ local function hills()
 					local x, z = corner.X + (i - 0.5) * cell, corner.Z + (k - 0.5) * cell
 					local ground = CityMap.height(x, z)
 					local track = math.abs(z) < 40
-					local surface = if track then Enum.Material.Ground elseif CityMap.noise(math.floor(x / 60), math.floor(z / 60)) > 0.55 then Enum.Material.LeafyGrass else Enum.Material.Grass
+					local surface = if CityMap.parkEdge(x, z) < 16 and math.abs(z) > 30 then Enum.Material.Sand elseif track then Enum.Material.Ground elseif CityMap.noise(math.floor(x / 60), math.floor(z / 60)) > 0.55 then Enum.Material.LeafyGrass else Enum.Material.Grass
 					for j = 1, size.Y do
 						local bottom = corner.Y + (j - 1) * cell
 						local full = math.clamp((ground - bottom) / cell, 0, 1)

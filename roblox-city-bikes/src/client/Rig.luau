@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Logic = require(Shared.Logic)
 local Bikes = require(Shared.Bikes)
 local Pose = require(Shared.Pose)
+local Motion = require(Shared.Motion)
 local Body = require(Shared.Body)
 
 local Rig = {}
@@ -267,25 +268,27 @@ function Rig.draw(dt, mine)
 		if rig.ready and hull.Parent then
 			local info, own = rig.info, mine and mine.hull == hull and mine or nil
 			local frame = hull.CFrame
-			local look = frame.LookVector
+			local ahead = Motion.ahead(frame)
 			rig.clock += dt
 			if own then
 				local s = own.state
 				rig.speed, rig.pitch, rig.roll, rig.steer = s.speed, s.pitch, s.roll, -s.steer * rad(24) / (1 + math.abs(s.speed) / 40)
-				-- With the front in the air the bars stay nearly straight, the body does the turning
-				rig.steer *= 1 - 0.8 * math.clamp(s.pitch / 20, 0, 1)
+				-- With the front in the air the bars only follow a little, the lean does the turning
+				rig.steer *= 1 - 0.5 * math.clamp(s.pitch / 20, 0, 1)
 				rig.pull = s.pull
-				rig.hang += (s.steer - rig.hang) * math.min(1, dt * 6)
+				-- While the bike tips over the rider stays above the road, then settles into the lean
+				local up = math.clamp(s.pitch / 25, 0, 1)
+				local goal = s.steer + (math.clamp(s.roll / 38 * 0.7 - s.tip / 150, -1, 1) - s.steer) * up
+				rig.hang += (goal - rig.hang) * math.min(1, dt * 10)
 			else
 				-- Other players: from how their bike really moves
 				local moved = frame.Position - rig.last
 				local flat = V(moved.X, 0, moved.Z)
 				local speed = if dt > 0 then flat.Magnitude / dt else 0
-				speed *= if flat:Dot(V(look.X, 0, look.Z)) < 0 then -1 else 1
+				speed *= if flat:Dot(ahead) < 0 then -1 else 1
 				rig.speed += (math.clamp(speed, -300, 300) - rig.speed) * math.min(1, dt * 10)
-				rig.pitch = math.deg(math.asin(math.clamp(look.Y, -1, 1)))
-				rig.roll = math.deg(math.asin(math.clamp(-frame.RightVector.Y, -1, 1)))
-				local yaw = math.atan2(-look.X, -look.Z)
+				rig.pitch, rig.roll = Motion.read(frame)
+				local yaw = math.atan2(-ahead.X, -ahead.Z)
 				local turned = (yaw - rig.yaw + math.pi) % (2 * math.pi) - math.pi
 				rig.yaw = yaw
 				local goal = if math.abs(rig.speed) > 3 and dt > 0 then math.clamp(turned / dt * 5 / math.abs(rig.speed), -0.4, 0.4) else 0
@@ -293,7 +296,7 @@ function Rig.draw(dt, mine)
 					goal *= 0.2
 				end
 				rig.steer += (goal - rig.steer) * math.min(1, dt * 8)
-				rig.hang += (math.clamp(rig.roll / 27, -1, 1) - rig.hang) * math.min(1, dt * 6)
+				rig.hang += (math.clamp(rig.roll / 45, -1, 1) - rig.hang) * math.min(1, dt * 6)
 				local lifting = if rig.pitch > 2 and rig.pitch < 32 and rig.pitch > rig.high + 25 * dt then 1 else 0
 				rig.pull += (lifting - rig.pull) * math.min(1, dt * 7)
 			end

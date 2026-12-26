@@ -1,29 +1,29 @@
 """Which builder and which measures each vehicle uses."""
-import kit, dirt, road, quad, traffic, gear, people
+import kit, dirt, road, atv, real, petrol, traffic, gear, people
 MX = dict(R=(0, 34), F=(148, 35), pivot=(58, 41))
-LT = dict(R=(0, 32), F=(127, 32.5), pivot=(48, 38), rake=25, clamp=84, clampgap=15, legs=8.6, tube=2.4, nose="lamp", bars=37, rise=9, fdisc=11, rdisc=10, armw=8, armh=3, rs=9.5, guards=False, fenderlen=.86, pad=False)
-MN = dict(R=(0, 26), F=(116, 26), pivot=(44, 30), rake=25, clamp=76, clampgap=13, legs=7.6, tube=2.1, nose="round", bars=34, rise=12, fdisc=9, guards=False, fenderlen=.62, pad=False)
+E = real.E_FORK
+M = dict(E, R=(0, 33), rr=33.4, fr=34.6, rw=11.4, fw=8.6, rrim=22.4, frim=26.4, rake=26.6, clamp=112, clampgap=17, legs=10.4, tube=2.9, bars=40, rise=2, reach=30, guards=True, fdisc=13, rdisc=12, slider="metal2")
 FLEET = {
-  "spark": (dirt.mini, dict(MN)),
-  "gt54": (dirt.mini, dict(MN, mag=True, up=2, F=(120, 26), rise=8)),
-  "falcon": (dirt.light, dict(LT, wings=True, packfins=False)),
-  "lightbee": (dirt.light, dict(LT)),
-  "xxx": (dirt.light, dict(LT, F=(122, 31), fr=31, frim=23.4, rr=30.5, rrim=22.6, R=(0, 30.5), nose="plate", up=-1)),
-  "eride": (dirt.light, dict(LT, wings=True, F=(130, 34), fr=34, frim=26, armw=8.4)),
-  "ultrabee": (dirt.light, dict(LT, wings=True, F=(138, 34.5), fr=34.5, frim=26.4, R=(0, 33), rr=33, rw=10.5, pivot=(54, 40), clamp=90, up=7, legs=9.6, tube=2.7, motorr=9.6, guards=True, cover=8.4)),
-  "komodo": (dirt.electric_big, dict(MX, F=(143, 35), nose="lamp", platehang=True, tail=.9)),
-  "stormbee": (dirt.electric_big, dict(MX, F=(146, 35), nose="lamp", platehang=True)),
-  "varg": (dirt.varg, dict(MX)),
-  "yz250": (dirt.petrol, dict(MX)),
-  "sxf450": (dirt.petrol, dict(MX, F=(149, 35), exhaust="metal2")),
-  "smc690": (dirt.petrol, dict(MX, F=(147, 30.5), R=(0, 31.5), sumo=True, cast=True, nose="lamp", platehang=True, fenderlen=.7, fdisc=16, exhaust="metal2")),
-  "grom": (road.grom, dict(R=(0, 26.5), F=(120, 26.5), pivot=(42, 33), rake=25, clamp=78, clampgap=13, legs=8, tube=2.5, nose="none", bars=34, rise=11, guards=False, fender=False, pad=False, fr=26, rr=26.5, fw=12, rw=13, frim=15.8, rrim=15.8, fdisc=11, rdisc=9.5, arms=5, armw=8.4, armh=3, rs=8, armzone="frame")),
-  "mt07": (road.naked, dict(R=(0, 32), F=(140, 30), pivot=(52, 40), rake=24.5, clamp=88, clampgap=16, legs=10.5, tube=2.6, nose="none", bars=36, rise=9, guards=False, fender=False, pad=False, fr=30, rr=31.8, fw=12.2, rw=18, frim=21.8, rrim=21.8, fdisc=15, rdisc=12, twin=True, armw=12, armh=4.4, rs=9, arms=5)),
-  "r1": (road.sport, dict(R=(0, 32.5), F=(140.5, 30), pivot=(54, 42), rake=24, clamp=82, clampgap=15, legs=11, tube=2.8, nose="none", bars=32, rise=-3, guards=False, fender=False, pad=False, fr=30, rr=32.4, fw=12.2, rw=20, frim=21.8, rrim=21.8, fdisc=16, rdisc=11, twin=True, armw=13, armh=5.4, rs=9, arms=5)),
-  "trx250": (quad.quad, dict(R=(0, 25), F=(113, 26), up=0, fins=True, track=42, trackf=45)),
-  "banshee": (quad.quad, dict(R=(0, 25), F=(128, 27), up=1, exhaust="chrome", bumper="chrome", lamps=12)),
-  "renegade": (quad.quad, dict(R=(0, 31), F=(130, 32), up=10, sharp=3, track=50, trackf=52, lamps=17)),
-  "raptor": (quad.quad, dict(R=(0, 27), F=(128, 28), up=4, sharp=2, lamps=9)),
+  "spark": (real.spark, dict(E, R=(0, 22.6), F=(102, 24.4), rr=22.6, fr=24.4, rw=8.4, fw=7, rrim=15.6, frim=18, rake=25, clamp=86, clampgap=12, legs=7.4, tube=2, bars=35, rise=5, reach=17, nose="plate", number="01", pad=True, crossbar=True, fdisc=8.6, rdisc=8.4, slider="dark", spokes=28)),
+  "gt54": (real.gt54, dict(E, R=(0, 23.2), F=(107, 23.6), rr=23.2, fr=23.6, rw=8.4, fw=7, rrim=15.4, frim=17.8, rake=22.4, clamp=82, clampgap=16, legs=7.4, tube=2.3, bars=34, rise=9, reach=26, fdisc=8.6, rdisc=7.6, rdx=-5.6, spokes=28)),
+  "falcon": (real.falcon, dict(E, R=(0, 32), F=(130, 33), rr=32, fr=33, rw=8.6, fw=8, rrim=23.8, frim=24.8, rake=27.2, clamp=101, rise=3, reach=28, slider="accent2", rdisc=9.6)),
+  "lightbee": (real.lightbee, dict(E, R=(0, 30.6), F=(125.5, 30.6), rr=30.6, fr=30.6, rw=8.2, fw=7.6, rrim=22.6, frim=22.8, rake=27.4, clamp=94, rise=5, reach=23, slider="dark")),
+  "xxx": (real.xxx, dict(E, R=(0, 28.4), F=(121.6, 29), rr=28.4, fr=29, rw=8.2, fw=7.8, rrim=20.6, frim=22, rake=27.2, clamp=93, clampgap=14, rise=6, reach=24, slider="accent2", fdisc=11)),
+  "eride": (real.eride, dict(E, R=(0, 31), F=(126, 31.4), rr=31, fr=31.4, rw=9, fw=8.2, rrim=22.6, frim=23.8, rake=22.4, clamp=100, rise=5, reach=24, slider="accent2", fdisc=12)),
+  "ultrabee": (real.ultrabee, dict(E, R=(0, 32), F=(138, 32), rr=32, fr=32, rw=10, fw=8.6, rrim=23.4, frim=24.6, rake=28.6, clamp=106, clampgap=18, legs=10, tube=2.9, bars=39, rise=2, reach=27, nose="lamp", nosezone="plate", fdisc=12.4, rdisc=11, slider="dark")),
+  "komodo": (real.komodo, dict(E, R=(0, 30.6), F=(133, 31.6), rr=30.6, fr=31.6, rw=10.6, fw=8.4, rrim=20.8, frim=24, rake=28.4, clamp=100, clampgap=17, legs=10, tube=2.9, bars=39, rise=4, reach=29, nose="plate", platezone="body", number="", trim=False, fdisc=11.4, rdisc=11, slider="dark")),
+  "stormbee": (real.stormbee, dict(E, R=(0, 33), F=(143, 34), rr=33, fr=34, rw=11, fw=8.6, rrim=23.6, frim=26.4, rake=25.8, clamp=109, clampgap=19, legs=10.4, tube=2.9, bars=40, rise=2, reach=25, nose="lamp", nosezone="plate", guards=True, guardzone="plate", fdisc=13, rdisc=11.6)),
+  "varg": (real.varg, dict(E, R=(0, 32.8), F=(147.6, 33.4), rr=33.4, fr=33.8, rw=11.4, fw=8.6, rrim=22.4, frim=26, rake=28.4, clamp=112, clampgap=17, legs=10.4, tube=2.9, bars=40, rise=1, reach=30, nose="plate", number="", trim=False, guards=True, guardzone="dark", fdisc=13, rdisc=11.6, slider="metal2")),
+  "yz250": (petrol.yz, dict(M, F=(147.5, 34), nose="plate", number="81", trim=False, platezone="body")),
+  "sxf450": (petrol.sxf, dict(M, F=(148.5, 34), nose="plate", number="", trim=False, guardzone="dark")),
+  "smc690": (petrol.smc, dict(M, R=(0, 31), F=(150.5, 30), rr=31, fr=30, rw=15.4, fw=12, rrim=21.6, frim=21.6, tyres="street", rake=25, clamp=104, clampgap=18, reach=26, nose="lamp", single=True, nosezone="decal", guards=False, fdisc=16, bars=39, rise=3, rdisc=12)),
+  "grom": (petrol.grom, dict(E, R=(0, 25.4), F=(121, 25), rr=25.4, fr=25, fw=12, rw=13, frim=15.6, rrim=15.6, rake=24.6, clamp=84, clampgap=15, legs=8, tube=2.5, reach=24, bars=34, rise=9, fdisc=11, rdisc=9.6, y=False, slider="dark")),
+  "mt07": (petrol.naked, dict(E, R=(0, 30.6), F=(139.5, 29.8), rr=30.6, fr=29.8, fw=12.2, rw=18, frim=21.8, rrim=21.8, rake=25.4, clamp=93, clampgap=20, legs=10.5, tube=2.6, reach=24, bars=37, rise=3, fdisc=15, rdisc=12, slider="metal2")),
+  "r1": (petrol.sport, dict(E, R=(0, 32), F=(140.5, 30), rr=32, fr=30, fw=12.2, rw=20, frim=21.8, rrim=21.8, rake=24.4, clamp=88, clampgap=17, legs=11, tube=2.8, reach=24, bars=32, rise=-7, fdisc=16, rdisc=11, slider="metal2")),
+  "trx250": (atv.classic, dict(R=(0, 24), F=(113, 26), up=-2, track=40, trackf=43, wide=.93)),
+  "banshee": (atv.classic, dict(R=(0, 25), F=(128, 27), up=1, track=45, trackf=48, twin=True, bumper="chrome")),
+  "renegade": (atv.renegade, dict(R=(0, 32), F=(130, 32), up=16, track=50, trackf=50, fw=20, rw=26, frim=17.4, rrim=17.4, bead=True, shaft=True, hands=True, pod=True)),
+  "raptor": (atv.raptor, dict(R=(0, 25.4), F=(128, 28), up=6, track=46, trackf=50, alloy=True)),
 }
 OTHER = {
   "sedan": (traffic.car, traffic.SEDAN), "suv": (traffic.car, traffic.SUV), "hatch": (traffic.car, traffic.HATCH),
@@ -33,7 +33,7 @@ OTHER = {
   "palm": (traffic.palm, {}),
   "tree1": (traffic.tree, dict(seed=1, high=560)), "tree2": (traffic.tree, dict(seed=5, high=460)),
 }
-OTHER["policebike"] = (road.police, dict(FLEET["mt07"][1]))
+OTHER["policebike"] = (petrol.police, dict(FLEET["mt07"][1]))
 OTHER["officer"] = (people.officer, {})
 def make(key):
     key = key.replace("_still", "")

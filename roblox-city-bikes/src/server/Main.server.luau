@@ -13,6 +13,7 @@ local Logic = require(Shared.Logic)
 local CityMap = require(Shared.CityMap)
 local Bikes = require(Shared.Bikes)
 local Pose = require(Shared.Pose)
+local Motion = require(Shared.Motion)
 local Body = require(Shared.Body)
 local Profiles = require(script.Parent.Profiles)
 local Police = require(script.Parent.Police)
@@ -220,9 +221,8 @@ local function newHull(player, frame)
 end
 
 local function flat(frame)
-	local look = frame.LookVector
-	local yaw = if math.abs(look.X) + math.abs(look.Z) < 0.01 then 0 else math.atan2(-look.X, -look.Z)
-	return C(frame.Position) * A(0, yaw, 0)
+	local ahead = Motion.ahead(frame)
+	return C(frame.Position) * A(0, math.atan2(-ahead.X, -ahead.Z), 0)
 end
 
 -- Height of the street or whatever is solid under a point
@@ -328,7 +328,7 @@ end
 local spots = 0
 local function spawnFrame()
 	spots = (spots + 1) % 8
-	return C(CityMap.Spawn.x - 42 + spots * 12, 3, CityMap.Spawn.z) * A(0, math.pi, 0)
+	return C(CityMap.Spawn.x, 3, CityMap.Spawn.z) * A(0, CityMap.Spawn.turn, 0) * C(spots * 12 - 42, 0, 0) * A(0, math.pi, 0)
 end
 
 local function crash(player, reason)
@@ -670,21 +670,15 @@ local function watch(session, now, dt)
 	local key = session.profile.current
 	local own = session.profile.vehicles[key]
 	local stats = Logic.stats(key, own.up, { tire = own.tire, scrape = Bikes.info(key).scrape })
-	local look = frame.LookVector
 	local speed = V(velocity.X, 0, velocity.Z).Magnitude
 	local kmh = speed / STUDS
-	local pitch = math.deg(math.asin(math.clamp(look.Y, -1, 1)))
+	local pitch, roll, heading = Motion.read(frame)
 	local up = frame.UpVector
 	if up.Y < 0 then
 		pitch = 180 - pitch
 	end
 	local reach = hull.Size.Y / 2 + 0.8 + (if pitch < -10 then 6 else 0)
 	local hit = workspace:Raycast(hull.Position, V(0, -reach, 0), rayParams)
-	local heading = V(look.X, 0, look.Z)
-	heading = if heading.Magnitude > 0.05 then heading.Unit else V(-up.X, 0, -up.Z).Unit
-	if up.Y < 0 then
-		heading = -heading
-	end
 	local slope = 0
 	if hit then
 		slope = math.deg(math.atan2(-hit.Normal:Dot(heading), math.max(0.1, hit.Normal.Y)))
@@ -692,7 +686,6 @@ local function watch(session, now, dt)
 	local lift = pitch - slope
 	local forward = velocity:Dot(heading)
 	local slip = if speed > 1 then math.deg(math.acos(math.clamp(forward / speed, -1, 1))) else 0
-	local roll = math.deg(math.asin(math.clamp(frame.RightVector.Y, -1, 1)))
 	local doing = session.doing
 	table.clear(doing)
 	session.kmh = kmh
@@ -846,8 +839,8 @@ RunService.Heartbeat:Connect(function(dt)
 				end
 				target.kmh = session.kmh
 				target.speed = session.kmh * STUDS
-				local look = session.hull.CFrame.LookVector
-				target.heading = math.atan2(-look.X, -look.Z)
+				local ahead = Motion.ahead(session.hull.CFrame)
+				target.heading = math.atan2(-ahead.X, -ahead.Z)
 				local doing = session.doing
 				target.wild = doing.Wheelie or doing.Stoppie or doing.Drift or next(doing) ~= nil and session.trick ~= "" or session.kmh > Config.Police.SpotSpeed
 			elseif session.combo.moves > 0 then

@@ -209,19 +209,24 @@ local function area(x0, z0, x1, z1, tone, order)
 	return make("Frame", board, { Position = off(px(x0), px(z0)), Size = off(px(x1 - x0), px(z1 - z0)), BackgroundColor3 = tone, ZIndex = order or 1 })
 end
 do
-	local O = CityMap.Outer
-	area(-O, -O, O, O, rgb(74, 78, 88))
+	-- Curved shapes drawn as flat rows
+	local function shape(points, step, tone, order)
+		CityMap.rows(points, step, function(x0, z0, x1, z1)
+			area(x0, z0, x1, z1 + 1, tone, order)
+		end)
+	end
+	shape(CityMap.outline(20, 120), 14, rgb(196, 176, 130), 1)
+	shape(CityMap.outline(0, 120), 14, rgb(74, 78, 88), 1)
 	for column = 1, CityMap.N do
 		for row = 1, CityMap.N do
-			local x, z = CityMap.center(column, row)
-			local half = CityMap.Block / 2
 			local use = CityMap.use(column, row)
 			local tone = if use == "dealer" then HOT elseif use == "service" then BLUE elseif use == "police" then rgb(150, 40, 48) elseif use == "stunt" then rgb(150, 120, 50) elseif use == "plaza" then rgb(66, 108, 70) else rgb(44, 47, 55)
-			area(x - half, z - half, x + half, z + half, tone, 2)
+			shape(CityMap.blockOutline(column, row), 18, tone, 2)
 		end
 	end
 	local P = CityMap.Park
-	area(P.x0, P.z0, P.x1, P.z1, rgb(126, 96, 62), 2)
+	shape(CityMap.parkOutline(60), 14, rgb(96, 122, 70), 2)
+	area(P.x0, -30, P.x1 - 40, 30, rgb(126, 96, 62), 3)
 end
 local function dot(size, tone, order)
 	return round(make("Frame", map, { AnchorPoint = vec(0.5, 0.5), Size = off(size, size), BackgroundColor3 = tone, ZIndex = order, Visible = false }), size)

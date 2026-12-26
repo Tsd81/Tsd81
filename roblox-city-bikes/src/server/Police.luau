@@ -96,22 +96,31 @@ local function walk(out, x, z, speed, dt)
 	out.heading = math.atan2(-dx, -dz)
 	local step = math.min(distance, out.speed * dt)
 	-- Slides along the walls of buildings
-	local function free(px, pz)
+	local function wall(px, pz)
 		for _, s in CityMap.Solids do
-			if px > s.x0 - 1.5 and px < s.x1 + 1.5 and pz > s.z0 - 1.5 and pz < s.z1 + 1.5 and s.kind ~= "dealer" and s.kind ~= "service" then
-				return false
+			if s.kind ~= "dealer" and s.kind ~= "service" and CityMap.inside(s, px, pz, 1.5) then
+				return s
 			end
 		end
-		return true
+		return nil
 	end
 	local mx, mz = dx / distance * step, dz / distance * step
-	if free(out.x + mx, out.z + mz) or not free(out.x, out.z) then
+	local s = wall(out.x + mx, out.z + mz)
+	if not s or wall(out.x, out.z) then
 		out.x += mx
 		out.z += mz
-	elseif free(out.x + mx, out.z) and math.abs(mx) > 0.02 then
-		out.x += math.sign(mx) * step
-	elseif free(out.x, out.z + mz) then
-		out.z += (if mz >= 0 then 1 else -1) * step
+		return distance
+	end
+	-- Split the step along the two walls of this building and take the way that is open
+	local a, b = mx * s.cos - mz * s.sin, mx * s.sin + mz * s.cos
+	local ax, az = (if a >= 0 then step else -step) * s.cos, (if a >= 0 then -step else step) * s.sin
+	local bx, bz = (if b >= 0 then step else -step) * s.sin, (if b >= 0 then step else -step) * s.cos
+	if math.abs(a) > 0.02 and not wall(out.x + ax, out.z + az) then
+		out.x += ax
+		out.z += az
+	elseif not wall(out.x + bx, out.z + bz) then
+		out.x += bx
+		out.z += bz
 	end
 	return distance
 end
@@ -176,11 +185,11 @@ end
 
 -- The park has one gate; everything else is open street
 local function toward(unit, x, z)
-	local inside, wanted = CityMap.inPark(unit.x, unit.z) or unit.x > CityMap.Outer, CityMap.inPark(x, z) or x > CityMap.Outer
+	local inside, wanted = CityMap.inPark(unit.x, unit.z) or unit.x > CityMap.East, CityMap.inPark(x, z) or x > CityMap.East
 	if inside ~= wanted then
-		local gate = CityMap.Outer + (if wanted then 30 else -30)
+		local gate = CityMap.East + (if wanted then 30 else -30)
 		if math.abs(unit.z) > 34 and not inside then
-			local gx, gz = CityMap.route(unit.x, unit.z, CityMap.Outer - 40, 0)
+			local gx, gz = CityMap.route(unit.x, unit.z, CityMap.East - 40, 0)
 			return gx, gz
 		end
 		return gate, 0
@@ -209,7 +218,7 @@ local function stepChaser(unit, target, dt)
 		end
 		local tall = 0
 		for _, s in CityMap.Solids do
-			if unit.x > s.x0 - 30 and unit.x < s.x1 + 30 and unit.z > s.z0 - 30 and unit.z < s.z1 + 30 then
+			if CityMap.inside(s, unit.x, unit.z, 30) then
 				tall = math.max(tall, s.height + 24)
 			end
 		end

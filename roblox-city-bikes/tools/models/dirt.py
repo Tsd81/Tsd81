@@ -12,20 +12,20 @@ def front_end(o):
     top = o.get("clamp", 93); low = top - o.get("clampgap", 19)
     at = lambda y, x=0, d=0: (fork_line(F, rake, y) + d * math.cos(math.radians(rake)), y + d * math.sin(math.radians(rake)), x)
     group("fork")
-    tr = o.get("tube", 2.9)
+    tr = o.get("tube", 2.9); low_ = o.get("reach", 21)
     for s in (-1, 1):
         x = s * w
-        cyl(at(F[1] + 21, x), at(top + 2.5, x), tr, "fork", bevel=.3)             # outer tube
-        cyl(at(F[1] + 19.5, x), at(F[1] + 22, x), tr + .35, "dark", bevel=.3)
+        cyl(at(F[1] + low_, x), at(top + 2.5, x), tr, "fork", bevel=.3)             # outer tube
+        cyl(at(F[1] + low_ - 1.5, x), at(F[1] + low_ + 1, x), tr + .35, "dark", bevel=.3)
         cyl(at(top + 2.4, x), at(top + 3.6, x), tr * .8, "accent", bevel=.3)          # cap
-        cyl(at(F[1] + 3, x), at(F[1] + 23, x), tr * .82, "metal")                      # slider
+        cyl(at(F[1] + 3, x), at(F[1] + low_ + 2, x), tr * .82, o.get("slider", "metal"))                      # slider
         # axle foot
         plate([at(F[1] + 9, 0, -2)[:2], at(F[1] + 9, 0, 2.2)[:2], at(F[1] + 2, 0, 3)[:2], (F[0] + 2.8, F[1] - 2.6), (F[0] - 2.8, F[1] - 2.6), at(F[1] + 2, 0, -2.6)[:2]], x, 3.6, "metal2", .7)
         # guard
         g = [[at(F[1] + 27, x + s * 1.2, 2.4), at(F[1] + 16, x + s * 1.4, 2.6), at(F[1] + 4, x + s * 1.2, 3.6), (F[0] + 2.5, F[1] - 3, x + s)],
              [at(F[1] + 28, x + s * 3.3, .8), at(F[1] + 16, x + s * 3.5, .8), at(F[1] + 4, x + s * 3.0, .8), (F[0], F[1] - 4.5, x + s * 2.4)],
              [at(F[1] + 27, x + s * 2.8, -2.0), at(F[1] + 16, x + s * 2.8, -2.0), at(F[1] + 4, x + s * 2.4, -2.4), (F[0] - 3, F[1] - 3, x + s * 1.8)]]
-        if o.get("guards", True): skin(g, .5, "body", 4, 3)
+        if o.get("guards", True): skin(g, .5, o.get("guardzone", "body"), 4, 3)
     # clamps
     for y, t in ((top, 2.6), (low, 3.4)):
         c = at(y); a = -math.radians(rake) 
@@ -59,16 +59,18 @@ def front_end(o):
     p = lambda y, x, d: at(y, x, d)
     if n == "plate":
         nose = [[p(top + 12, -9.5, 3.4), p(top + 13, -5, 6.2), p(top + 13.4, 0, 7.4), p(top + 13, 5, 6.2), p(top + 12, 9.5, 3.4)], [p(top + 4, -11.4, 3.2), p(top + 4, -6, 7.0), p(top + 4, 0, 8.6), p(top + 4, 6, 7.0), p(top + 4, 11.4, 3.2)], [p(top - 6, -9.8, 3.6), p(top - 6, -5, 7.0), p(top - 6, 0, 8.4), p(top - 6, 5, 7.0), p(top - 6, 9.8, 3.6)], [p(top - 13, -5.0, 5.0), p(top - 14, -2.6, 6.8), p(top - 14.4, 0, 7.4), p(top - 14, 2.6, 6.8), p(top - 13, 5.0, 5.0)]]
-        skin(nose, .55, "plate", 4, 5)
+        skin(nose, .55, o.get("platezone", "plate"), 4, 5)
         k = lambda u, v: tuple(np.array(_cat([_cat(r, u) for r in nose], v)) + (.95, .3, 0))
-        number(k, o.get("number", "81"), .22, .78, .24, .72, "ink", flip=True, w=.26)
-        strip(k, [(.08, .02, .12), (.5, .0, .1), (.92, .02, .12)], "decal"); strip(k, [(.1, .84, .97), (.5, .86, 1), (.9, .84, .97)], "decal")
+        if o.get("number", "81"): number(k, o.get("number", "81"), .22, .78, .24, .72, "ink", flip=True, w=.26)
+        if o.get("trim", True): strip(k, [(.08, .02, .12), (.5, .0, .1), (.92, .02, .12)], "decal"); strip(k, [(.1, .84, .97), (.5, .86, 1), (.9, .84, .97)], "decal")
     elif n == "lamp":
-        skin([[p(top + 12, -7, 4.6), p(top + 14, 0, 7.6), p(top + 12, 7, 4.6)], [p(top + 5, -11, 4.4), p(top + 6, 0, 10.0), p(top + 5, 11, 4.4)], [p(top - 5, -10.5, 4.6), p(top - 5, 0, 10.6), p(top - 5, 10.5, 4.6)], [p(top - 15, -6, 5.4), p(top - 17, 0, 8.6), p(top - 15, 6, 5.4)]], .7, "body", 6, 5)
+        skin([[p(top + 12, -7, 4.6), p(top + 14, 0, 7.6), p(top + 12, 7, 4.6)], [p(top + 5, -11, 4.4), p(top + 6, 0, 10.0), p(top + 5, 11, 4.4)], [p(top - 5, -10.5, 4.6), p(top - 5, 0, 10.6), p(top - 5, 10.5, 4.6)], [p(top - 15, -6, 5.4), p(top - 17, 0, 8.6), p(top - 15, 6, 5.4)]], .7, o.get("nosezone", "body"), 6, 5)
         c = p(top - 1.5, 0, 10.4); e = p(top - 1.5, 0, 12.0)
         loft([(c[0], c[1], 7.2, 4.2, 0, 3.2, 0), (e[0], e[1], 6.6, 3.7, 0, 3.2, 0)], "dark", 2)
         c = p(top - 1.5, 0, 12.0); e = p(top - 1.5, 0, 12.5)
-        for s in (-1, 1): ball(c[0], c[1], s * 2.9, 1.1, 2.7, 2.6, "light", 16)
+        if o.get("single"): loft([(c[0] - .6, c[1], 6, 3.3, 0, 3.2, 0), (c[0] + .7, c[1], 5.4, 2.8, 0, 3.2, 0)], "light", 2)
+        else:
+            for s in (-1, 1): ball(c[0], c[1], s * 2.9, 1.1, 2.7, 2.6, "light", 16)
     elif n == "round":
         c = p(top - 2, 0, 5); e = p(top - 2, 0, 14)
         cyl(c, e, 5, "dark", r2=7.6, sides=28, bevel=.6); ball(e[0], e[1], 0, 1.6, 6.8, 6.8, "light", 24)

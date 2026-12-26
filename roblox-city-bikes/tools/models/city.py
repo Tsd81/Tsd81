@@ -26,8 +26,8 @@ def mat(c, k, glass=0):
     if k == "Glass": b.inputs["Metallic"].default_value = .55
     if glass: b.inputs["Alpha"].default_value = .25
     if k == "Neon": b.inputs["Emission Color"].default_value = lin(c); b.inputs["Emission Strength"].default_value = float(os.environ.get("GLOW", 2))
-    if k in ("Asphalt","Concrete","Brick","Grass","Ground"):
-        t = nt.nodes.new("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = .8 if k in ("Asphalt","Grass","Ground") else 1.5; t.inputs["Detail"].default_value = 8
+    if k in ("Asphalt","Concrete","Brick","Grass","Ground","Sand"):
+        t = nt.nodes.new("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = .8 if k in ("Asphalt","Grass","Ground","Sand") else 1.5; t.inputs["Detail"].default_value = 8
         g = nt.nodes.new("ShaderNodeNewGeometry"); nt.links.new(g.outputs["Position"], t.inputs["Vector"])
         r = nt.nodes.new("ShaderNodeHueSaturation"); r.inputs["Color"].default_value = lin(c); q = nt.nodes.new("ShaderNodeMapRange"); q.inputs[1].default_value=.3; q.inputs[2].default_value=.7; q.inputs[3].default_value=.72; q.inputs[4].default_value=1.2
         nt.links.new(t.outputs[0], q.inputs[0]); nt.links.new(q.outputs[0], r.inputs["Value"]); nt.links.new(r.outputs[0], b.inputs["Base Color"])
@@ -51,6 +51,8 @@ texts = []
 for p in D["pieces"]:
     m = p["m"]; M = Matrix(((m[3],m[4],m[5],m[0]),(m[6],m[7],m[8],m[1]),(m[9],m[10],m[11],m[2]),(0,0,0,1)))
     if p.get("car"): car(M, p["car"], p.get("p") or 0); continue
+    if not p.get("d"):  # a tree: trunk and crown, enough for a picture of the map
+        push("Cylinder", M @ Matrix.Translation((0,6,0)) @ Matrix.Rotation(math.pi/2,4,"Z"), (12,1.2,1.2), mat((96,74,54),"Wood")); push("Ball", M @ Matrix.Translation((0,14,0)), (13,11,13), mat((70,112,46),"Leaf")); continue
     push(p["s"], M, p["d"], mat(p["c"], p["k"], p.get("g")))
     if p.get("t"): texts.append((m[:3], p))
 if os.environ.get("TRAFFIC"):
@@ -67,8 +69,8 @@ for i in range(n):
         v.append(((P["x0"]+(P["x1"]-P["x0"])*i/(n-1))*S, -(P["z0"]+(P["z1"]-P["z0"])*j/(n-1))*S, G[i][j]*S))
 for i in range(n-1):
     for j in range(n-1): f.append((i*n+j, i*n+j+1, (i+1)*n+j+1, (i+1)*n+j))
-me = bpy.data.meshes.new("g"); me.from_pydata(v, [], f); me.materials.append(mat((112,126,62),"Grass")); me.materials.append(mat((140,104,70),"Ground"))
-for q in me.polygons: q.use_smooth = True; q.material_index = 1 if abs(q.center.y) < 4.2 else 0
+me = bpy.data.meshes.new("g"); me.from_pydata(v, [], f); me.materials.append(mat((112,126,62),"Grass")); me.materials.append(mat((140,104,70),"Ground")); me.materials.append(mat((222,200,150),"Sand"))
+for q in me.polygons: q.use_smooth = True; q.material_index = 1 if abs(q.center.y) < 4.2 else 2 if q.center.z < .06 else 0
 bpy.context.scene.collection.objects.link(bpy.data.objects.new("g", me))
 bpy.ops.mesh.primitive_plane_add(size=3000, location=(0,0,-.25)); w = bpy.context.object; wm = mat((38,92,120),"Water"); bb = next(n for n in wm.node_tree.nodes if n.type=="BSDF_PRINCIPLED"); bb.inputs["Roughness"].default_value=.12
 t = wm.node_tree.nodes.new("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = 500; bu = wm.node_tree.nodes.new("ShaderNodeBump"); bu.inputs["Strength"].default_value=.15; wm.node_tree.links.new(t.outputs[0], bu.inputs["Height"]); wm.node_tree.links.new(bu.outputs[0], bb.inputs["Normal"]); w.data.materials.append(wm)

@@ -432,7 +432,7 @@ function Ride.step(dt)
 	local frame = Motion.frame(state, normal)
 	local velocity
 	if ground.hit then
-		velocity = frame.LookVector * state.speed + frame.RightVector * state.side
+		velocity = frame.LookVector * state.speed + frame.RightVector * (state.side + state.kick)
 		local fix = -gap * 14
 		velocity += V(0, math.clamp(fix, -8, 25), 0)
 	else
@@ -481,7 +481,7 @@ function Ride.step(dt)
 
 	vertical = velocity.Y
 	hull.AssemblyLinearVelocity = velocity
-	hull.Align.CFrame = Motion.frame(state, normal) * A(rad(state.pitch), 0, 0) * A(0, 0, -rad(state.roll))
+	hull.Align.CFrame = Motion.body(state, normal)
 	Ride.kmh = math.abs(state.speed) / STUDS
 	if at.Y < -5 and os.clock() > wet then
 		wet = os.clock() + 1.5
@@ -489,6 +489,7 @@ function Ride.step(dt)
 	end
 end
 
+local high = 0 -- 0..1: the camera view of a wheelie
 -- Camera: every frame ------------------------------------------------------------------------------------------------
 function Ride.look(dt)
 	local camera = workspace.CurrentCamera
@@ -528,9 +529,13 @@ function Ride.look(dt)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local target
 	if state then
-		target = hull.Position + V(0, 3.4, 0) + heading() * 1.6
+		-- In a wheelie the camera stays with the rider, low and level, and the bike swings under it
+		high += (math.clamp((state.pitch - 15) / 30, 0, 1) - high) * math.min(1, dt * 4)
+		local lean = rad(state.roll)
+		target = hull.Position + V(0, 3.4 + 0.5 * high, 0) + heading() * 1.6
+		target += V(math.cos(state.yaw), 0, -math.sin(state.yaw)) * math.sin(lean) * 3 * high
 		local delta = (state.yaw - camYaw + math.pi) % (2 * math.pi) - math.pi
-		camYaw += delta * math.min(1, dt * 5.5)
+		camYaw += delta * math.min(1, dt * (5.5 - 2 * high))
 	elseif root then
 		target = root.Position + V(0, 1.5, 0)
 	else
@@ -539,7 +544,7 @@ function Ride.look(dt)
 	camPos = if camPos and (camPos - target).Magnitude < 60 then camPos:Lerp(target, math.min(1, dt * 18)) else target
 	local look = if view.first then VIEWS[1] else view
 	local away = look.away + math.min(5, kmh / 40)
-	local turn = A(0, camYaw + look.turn + orbitX, 0) * A(look.tilt - orbitY, 0, 0)
+	local turn = A(0, camYaw + look.turn + orbitX, 0) * A(look.tilt * (1 - 0.35 * high) - orbitY, 0, 0)
 	local offset = turn * V(0, 0, away)
 	local hit = workspace:Raycast(camPos, offset, rays)
 	if hit then

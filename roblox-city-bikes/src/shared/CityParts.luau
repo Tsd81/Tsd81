@@ -1,5 +1,6 @@
 -- Everything that stands in the city, as a list of plain pieces. World.luau turns it into parts;
 -- the preview pictures are drawn from the same list. The road surface is Y = 0, north is -Z.
+-- Places are written on the straight plan; `send` bends them (see CityMap.bend) so the streets curve.
 local CityMap = require(script.Parent.CityMap)
 local CityParts = {}
 
@@ -16,6 +17,32 @@ local AWNINGS = { { 176, 40, 44 }, { 30, 96, 74 }, { 28, 66, 128 }, { 220, 150, 
 -- Calls add(piece, group). piece: shape, size, cframe, color, material, and optional collide = false, tag, glass (transparency)
 function CityParts.build(add)
 	local group = "Ground"
+	-- stiff: a frame that carries a whole building or square as one; without it every piece bends on its own.
+	-- straight: the numbers are already places in the world.
+	local stiff, straight = nil, false
+	local function send(piece)
+		local at = piece.cframe.Position
+		if stiff then
+			piece.cframe = stiff * piece.cframe
+		elseif not straight then
+			-- Long pieces follow the direction they lie in, cars the direction they look
+			local size = piece.size
+			local wide = size and size.X > size.Z and piece.shape == "Block"
+			local x, z = CityMap.bend(at.X, at.Z)
+			local dx, dz = CityMap.bendWay(at.X, at.Z, if wide then 1 else 0, if wide then 0 else 1)
+			local turn = if wide then math.atan2(-dz, dx) else math.atan2(dx, dz)
+			piece.cframe = C(x, at.Y, z) * A(0, turn, 0) * (piece.cframe - at)
+		end
+		add(piece, group)
+	end
+	-- Everything until loose() stands as one around the place (x, z) of the plan
+	local function hold(x, z)
+		local wx, wz, turn = CityMap.stiff(x, z)
+		stiff = C(wx, 0, wz) * A(0, turn, 0) * C(-x, 0, -z)
+	end
+	local function loose()
+		stiff = nil
+	end
 	local function put(shape, size, frame, color, material, extra)
 		local piece = { shape = shape, size = size, cframe = frame, color = color, material = material or "SmoothPlastic" }
 		if extra then
@@ -23,7 +50,7 @@ function CityParts.build(add)
 				piece[key] = value
 			end
 		end
-		add(piece, group)
+		send(piece)
 	end
 	local function box(x, y, z, sx, sy, sz, color, material, extra)
 		put("Block", V(sx, sy, sz), C(x, y, z), color, material, extra)
@@ -37,40 +64,60 @@ function CityParts.build(add)
 	local Half, Outer = CityMap.Half, CityMap.Outer
 	local P = CityMap.Park
 
-	-- Asphalt in big plates, water around, shore on the edge
-	local tile = Outer * 2 / 4
-	for i = 1, 4 do
-		for j = 1, 4 do
-			box(-Outer + (i - 0.5) * tile, -2, -Outer + (j - 0.5) * tile, tile, 4, tile, { 62, 63, 66 }, "Asphalt", { tag = "Road" })
-		end
+	-- Asphalt in rows cut to the outline of the city, a band along the edge under them, then the sea wall and the beach
+	straight = true
+	CityMap.rows(CityMap.outline(-4, 160), 24, function(x0, z0, x1, z1)
+		box((x0 + x1) / 2, -2, (z0 + z1) / 2, x1 - x0, 4, z1 - z0, { 62, 63, 66 }, "Asphalt", { tag = "Road" })
+	end)
+	-- One piece along the edge between two points of it; out: how far beyond the boulevard, wide: across
+	local function along(t0, t1, out, wide, y, tall, color, material, extra)
+		local ax, az = CityMap.edge(t0, out)
+		local bx, bz = CityMap.edge(t1, out)
+		ax, az = CityMap.bend(ax, az)
+		bx, bz = CityMap.bend(bx, bz)
+		local dx, dz = bx - ax, bz - az
+		local long = math.sqrt(dx * dx + dz * dz)
+		put("Block", V(long + wide * 0.12 + 0.6, tall, wide), C((ax + bx) / 2, y, (az + bz) / 2) * A(0, math.atan2(-dz, dx), 0), color, material, extra)
 	end
-	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
-		local dx, dz = side[1], side[2]
-		local long = Outer * 2 + (if dz ~= 0 then 48 else 0)
-		local x, z = dx * (Outer + 12), dz * (Outer + 12)
-		if dx == 1 then
-			-- gap to the offroad park
-			for s = -1, 1, 2 do
-				local piece = (long - 90) / 2
-				box(x, -1.7, s * (45 + piece / 2), 24, 4.4, piece, GREY, "Concrete")
-				box(x + 11, 2.2, s * (45 + piece / 2), 1.4, 3.6, piece, { 176, 176, 172 }, "Concrete")
+	local parts = 120
+	for k = 1, parts do
+		local t0, t1 = (k - 1) / parts, k / parts
+		local x, z = CityMap.edge((t0 + t1) / 2, 0)
+		local gate = x > Outer - 1 and math.abs(z) < 72
+		along(t0, t1, -16, 40, -2.04, 4, { 62, 63, 66 }, "Asphalt", { tag = "Road" })
+		if not gate then
+			along(t0, t1, 12, 24, -1.7 - k % 2 * 0.02, 4.4, GREY, "Concrete")
+			along(t0, t1, 23, 1.4, 2.2, 3.6, { 176, 176, 172 }, "Concrete")
+			-- Beach of round sandbanks of different size, so the coast looks grown and not drawn
+			if k % 2 == 0 and not (x > Outer - 60 and math.abs(z) < 420) then
+				local seed, other = CityMap.noise(k, 4), CityMap.noise(k, 9)
+				local bx, bz = CityMap.bend(CityMap.edge(t0, 8 + other * 26))
+				local size = 90 + seed * 130
+				put("Cylinder", V(8, size, size), C(bx, -5.2 - k % 6 * 0.03, bz) * A(0, 0, rad(90)), { 222, 200, 150 }, "Sand")
+				put("Cylinder", V(6, size + 44, size + 44), C(bx, -8.6 - k % 6 * 0.03, bz) * A(0, 0, rad(90)), { 196, 172, 124 }, "Sand")
+				if seed > 0.35 then
+					local px, pz = CityMap.bend(CityMap.edge(t0, 34 + other * 24))
+					add({ tree = "palm", cframe = C(px, -1.6, pz) * A(0, seed * 40, 0), scale = 0.9 + other * 0.5, tint = other }, group)
+				end
 			end
-			box(x, -2, 0, 24, 4, 90, { 112, 92, 66 }, "Ground")
-		else
-			box(x, -1.7, z, if dz ~= 0 then long else 24, 4.4, if dz ~= 0 then 24 else long, GREY, "Concrete")
-			box(x + dx * 11, 2.2, z + dz * 11, if dz ~= 0 then long else 1.4, 3.6, if dz ~= 0 then 1.4 else long, { 176, 176, 172 }, "Concrete")
 		end
 	end
+	-- Way to the offroad park, a gap in the wall
+	box(Outer + 30, -2.05, 0, 76, 4, 116, { 112, 92, 66 }, "Ground")
+	for s = -1, 1, 2 do
+		box(Outer + 14, 2.2, s * 58, 30, 3.6, 1.4, { 176, 176, 172 }, "Concrete")
+	end
+	straight = false
 
 	-- Street furniture -----------------------------------------------------------------------------
 	-- Trees are models; the World adds a hidden trunk to bump into
 	local function tree(x, y, z, seed, palm)
-		add({
+		send({
 			tree = if palm then "palm" elseif seed > 0.5 then "tree1" else "tree2",
 			cframe = C(x, y, z) * A(0, seed * 40, 0),
 			scale = if palm then 0.95 + seed * 0.35 else 0.85 + seed * 0.45,
 			tint = seed,
-		}, group)
+		})
 	end
 	-- (dx, dz) points from the lamp to the road
 	local function lamp(x, y, z, dx, dz)
@@ -83,7 +130,7 @@ function CityParts.build(add)
 		box(x + dx * 8, y + 18.6, z + dz * 8, 0.5 + math.abs(dx) * 16, 0.5, 0.5 + math.abs(dz) * 16, { 40, 42, 46 }, "Metal", soft)
 		for _, reach in { 9, 15.4 } do
 			box(x + dx * reach, y + 17, z + dz * reach, 1.5, 4.4, 1.5, { 24, 25, 28 }, "Metal", soft)
-			local axis = if dx ~= 0 then "NS" else "EW"
+			local axis = if math.abs(dx) > 0.5 then "NS" else "EW"
 			for index, name in { "Red", "Yellow", "Green" } do
 				put("Ball", V(1.1, 1.1, 1.1), C(x + dx * reach + dz * 0.6, y + 18.4 - (index - 1) * 1.4, z + dz * reach + dx * 0.6), ({ { 255, 50, 40 }, { 255, 190, 40 }, { 60, 235, 110 } })[index], "Neon", { collide = false, tag = "Signal" .. axis .. name })
 			end
@@ -93,8 +140,20 @@ function CityParts.build(add)
 	-- Road paint --------------------------------------------------------------------------------------
 	local WHITE, YELLOW = { 232, 232, 228 }, { 236, 184, 40 }
 	local paint = { collide = false, tag = "Paint" }
+	-- Long pieces are cut into short ones that follow the curve
+	local function strip(x, y, z, sx, sy, sz, color, material, extra)
+		local long = math.max(sx, sz)
+		local count = if long > 30 then math.ceil(long / 34) else 1
+		for k = 1, count do
+			local off = (k - 0.5) / count * long - long / 2
+			local dx, dz = if sx >= sz then 1 else 0, if sx >= sz then 0 else 1
+			local _, _, stretch = CityMap.bendWay(x + dx * off, z + dz * off, dx, dz)
+			local own = long / count * stretch + (if count > 1 then math.min(sx, sz) * 0.06 + 0.1 else 0)
+			box(x + dx * off, y, z + dz * off, if dx == 1 then own else sx, sy, if dz == 1 then own else sz, color, material, extra)
+		end
+	end
 	local function line(x, z, sx, sz, color)
-		box(x, 0.03, z, sx, 0.06, sz, color, "SmoothPlastic", paint)
+		strip(x, 0.03, z, sx, 0.06, sz, color, "SmoothPlastic", paint)
 	end
 	for i = 1, N - 1 do
 		local at = (i - N / 2) * Pitch
@@ -124,9 +183,8 @@ function CityParts.build(add)
 			local mid = (j - (N + 1) / 2) * Pitch
 			local x, z = dx * r + math.abs(dz) * mid, dz * r + math.abs(dx) * mid
 			local sx, sz = math.abs(dz), math.abs(dx)
-			local gate = dx == 1 and (j == N / 2 or j == N / 2 + 1)
-			box(x, 0.3, z, 8 + sx * (Block - 48), 0.7, 8 + sz * (Block - 48), { 84, 118, 58 }, "Grass")
-			box(x, 0.25, z, 9.4 + sx * (Block - 48), 0.6, 9.4 + sz * (Block - 48), { 170, 170, 166 }, "Concrete")
+						strip(x, 0.3, z, 8 + sx * (Block - 48), 0.7, 8 + sz * (Block - 48), { 84, 118, 58 }, "Grass")
+			strip(x, 0.25, z, 9.4 + sx * (Block - 48), 0.6, 9.4 + sz * (Block - 48), { 170, 170, 166 }, "Concrete")
 			for k = -2, 2 do
 				tree(x + sx * k * 38, 0.6, z + sz * k * 38, CityMap.noise(k + j * 5, dx * 3 + dz * 7), true)
 				for s = -1, 1, 2 do
@@ -136,12 +194,13 @@ function CityParts.build(add)
 					end
 				end
 			end
-			if not gate then
-				lamp(dx * (Outer + 4) + sx * mid, 0.5, dz * (Outer + 4) + sz * mid, -dx, -dz)
-			end
-			for k = -1, 1, 2 do
-				lamp(dx * (Outer + 4) + sx * (mid + k * 86), 0.5, dz * (Outer + 4) + sz * (mid + k * 86), -dx, -dz)
-			end
+		end
+	end
+	for k = 1, 60 do
+		local x, z = CityMap.edge(k / 60, 4)
+		local ox, oz = CityMap.edge(k / 60, 0)
+		if not (x > Outer - 1 and math.abs(z) < 66) then
+			lamp(x, 0.5, z, (ox - x) / 4, (oz - z) / 4)
 		end
 	end
 
@@ -257,15 +316,22 @@ function CityParts.build(add)
 			group = "Block" .. column .. "_" .. row
 			local cx, cz = CityMap.center(column, row)
 			local use = CityMap.use(column, row)
-			-- Curb and sidewalk; two slabs crossed give cut corners
+			-- Sidewalk: flat rows cut to the bent block, and a curb of short pieces along its edge
 			local b = Block / 2
-			box(cx, -0.75, cz, Block, 2.5, Block - 16, { 164, 163, 158 }, "Concrete", { tag = "Walk" })
-			for s = -1, 1, 2 do
-				box(cx, -0.75, cz + s * (b - 4), Block - 16, 2.5, 8, { 164, 163, 158 }, "Concrete", { tag = "Walk" })
-				for t = -1, 1, 2 do
-					put("Cylinder", V(2.5, 16, 16), C(cx + s * (b - 8), -0.75, cz + t * (b - 8)) * A(0, 0, rad(90)), { 164, 163, 158 }, "Concrete", { tag = "Walk" })
-				end
+			straight = true
+			CityMap.rows(CityMap.blockOutline(column, row), 13, function(x0, z0, x1, z1)
+				box((x0 + x1) / 2, -0.77, (z0 + z1) / 2, x1 - x0 - 3, 2.5, z1 - z0, { 164, 163, 158 }, "Concrete", { tag = "Walk" })
+			end)
+			local points = CityMap.blockOutline(column, row)
+			for index, p in points do
+				local q = points[index % #points + 1]
+				local dx, dz = q[1] - p[1], q[2] - p[2]
+				local long = math.sqrt(dx * dx + dz * dz)
+				-- the outline runs clockwise, so the inside is to the right of the way
+				local mx, mz = (p[1] + q[1]) / 2 - dz / long * 4, (p[2] + q[2]) / 2 + dx / long * 4
+				put("Block", V(long + 0.8, 2.5, 8), C(mx, -0.75 + index % 2 * 0.01, mz) * A(0, math.atan2(-dz, dx), 0), { 164, 163, 158 }, "Concrete", { tag = "Walk" })
 			end
+			straight = false
 			for i = -1, 1, 2 do
 				signal(cx + i * (b - 5), Y, cz + i * (b - 5), i, 0)
 				signal(cx + i * (b - 5), Y, cz - i * (b - 5), 0, -i)
@@ -289,11 +355,14 @@ function CityParts.build(add)
 				for k = -3, 3 do
 					local seed = CityMap.noise(column * 31 + k * 7, row * 17 + i)
 					if seed > 0.5 and (use == "tower" or i == -1) then
-						add({ car = math.floor(seed * 1000) % 3 + 1, cframe = C(cx + i * (b + 4.4), 0, cz + k * 22) * A(0, if i > 0 then math.pi else 0, 0), paint = seed }, group)
+						send({ car = math.floor(seed * 1000) % 3 + 1, cframe = C(cx + i * (b + 4.4), 0, cz + k * 22) * A(0, if i > 0 then math.pi else 0, 0), paint = seed })
 					end
 				end
 			end
 
+			if use ~= "tower" then
+				hold(cx, cz)
+			end
 			if use == "plaza" then
 				box(cx, Y + 0.1, cz, Block - 40, 0.5, Block - 40, { 92, 128, 62 }, "Grass")
 				box(cx, Y + 0.25, cz, 14, 0.5, Block - 40, { 190, 180, 160 }, "Cobblestone")
@@ -339,14 +408,14 @@ function CityParts.build(add)
 					pole(cx + i * 30, Y, cz - b + 12, 20, 1.4, { 60, 62, 66 })
 				end
 			end
+			loose()
 		end
 	end
 
 	for _, s in CityMap.Solids do
 		local cx, cz = (s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2
-		local column = math.clamp(math.round(cx / Pitch + (N + 1) / 2), 1, N)
-		local row = math.clamp(math.round(cz / Pitch + (N + 1) / 2), 1, N)
-		group = "Block" .. column .. "_" .. row
+		group = "Block" .. s.block
+		stiff = C(cx, 0, cz) * A(0, s.turn, 0) * C(-cx, 0, -cz)
 		if s.kind == "tower" then
 			tower(s)
 		elseif s.kind == "dealer" then
@@ -385,26 +454,33 @@ function CityParts.build(add)
 			box(cx + w / 2 + 0.4, Y + h - 3, cz, 1, 2, d, { 255, 40, 50 }, "Neon", soft)
 			for k = -2, 2 do
 				if k ~= 0 then
-					add({ car = "police", cframe = C(cx + k * 26, Y, s.z1 + 30), paint = 0 }, group)
+					send({ car = "police", cframe = C(cx + k * 26, Y, s.z1 + 30), paint = 0 })
 				end
 			end
 		end
 	end
 
 	-- Gate of the offroad park
+	loose()
+	straight = true
 	group = "Park"
 	for s = -1, 1, 2 do
 		pole(P.x0 - 4, 0, s * 40, 30, 3, { 110, 80, 54 }, "Wood")
 		for k = 1, 5 do
 			local seed = CityMap.noise(k * 9, s)
-			tree(P.x0 + 10, CityMap.height(P.x0 + 10, s * (50 + k * 58)) , s * (50 + k * 58), seed, false)
+			-- a row of trees along the shore on both sides of the gate
+			local x, z = P.x0 + 10, s * (50 + k * 44)
+			while CityMap.parkEdge(x, z) < 26 do
+				x += 4
+			end
+			tree(x, CityMap.height(x, z) - 0.3, z, seed, false)
 		end
 	end
 	box(P.x0 - 4, 27, 0, 2, 9, 84, { 34, 28, 24 }, "Wood", { text = "OFFROAD PARK", textColor = { 255, 190, 60 }, face = "Left" })
 	for k = 1, 70 do
 		local x = P.x0 + 30 + CityMap.noise(k, 3) * 680
 		local z = -340 + CityMap.noise(k, 8) * 680
-		if math.abs(z) > 60 then
+		if math.abs(z) > 60 and CityMap.parkEdge(x, z) > 24 then
 			tree(x, CityMap.height(x, z) - 0.4, z, CityMap.noise(k, 5), false)
 		end
 	end

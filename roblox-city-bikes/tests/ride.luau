@@ -205,7 +205,7 @@ for _, item in Config.Vehicles do
 	keys.D = false
 	local turned = math.deg(yaw - state.yaw)
 	check(item.key .. " turns right in a wheelie", turned > 5 and turned < 120 and state.pitch > 15, turned .. " degrees, pitch " .. state.pitch)
-	if not bikes.info(item.key).track then check(item.key .. " by leaning", tilt > 12 and tilt < 32, tilt) end
+	if not bikes.info(item.key).track then check(item.key .. " by leaning", tilt > 25 and tilt < 42, tilt) end
 end
 start("xxx")
 keys.W = true
@@ -221,6 +221,18 @@ run(1.5)
 keys.W, keys.S = false, true
 run(1.2)
 check("the rear brake brings it down", Ride.mine.state.pitch < 9, Ride.mine.state.pitch)
+-- A high wheelie tips to the side as one piece: the front wheel goes out over the road, not round its own axis
+do
+	local M = L.load("Motion")
+	local s = M.new(0.7)
+	s.pitch, s.roll = 60, 35
+	local body = M.body(s, V.yAxis)
+	local side = M.frame(s, V.yAxis).RightVector
+	check("the front goes out to the side in a leaning wheelie", body.LookVector:Dot(side) > 0.45, body.LookVector:Dot(side))
+	local pitch, roll, ahead = M.read(body)
+	check("height and lean are read back right", math.abs(pitch - 60) < 0.5 and math.abs(roll - 35) < 0.5, pitch .. " " .. roll)
+	check("so is the direction", ahead:Dot(V.new(-math.sin(0.7), 0, -math.cos(0.7))) > 0.999)
+end
 local seen = {}
 Ride.seen = function(name) table.insert(seen, name) end
 for _ = 1, 5 do Ride.view(); run(0.2) end
