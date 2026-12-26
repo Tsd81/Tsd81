@@ -14,7 +14,7 @@ STOCK = {
   "ultrabee": c(body=(34,35,39), side=(44,46,52), decal=(222,184,98), frame=(140,112,90), fork=(212,158,44), accent=(236,150,30), accent2=(150,152,158)),
   "komodo": c(body=W, side=K, decal=K, plate=W, ink=K, frame=(18,92,56), accent=(176,124,58), accent2=(168,112,58)),
   "stormbee": c(body=(246,226,16), side=(28,30,34), decal=(60,190,226), plate=W, ink=W, frame=(132,136,144), fork=(120,124,132), rims=(150,153,160), accent=W),
-  "varg": c(body=(98,99,92), side=W, decal=W, plate=W, frame=(70,73,80), accent=(40,42,47), fork=(188,164,106), accent2=(168,130,76)),
+  "varg": c(body=(98,99,92), side=W, decal=W, plate=W, frame=(168,170,176), accent=(40,42,47), fork=(188,164,106), accent2=(168,130,76)),
   "yz250": c(body=BLUE, side=K, decal=(90,180,250), plate=W, ink=W, frame=(196,196,188), seat=(18,50,190), stitch=(14,44,140), rims=(18,60,180), accent=(24,90,230), accent2=(128,106,84), fork=(112,92,66)),
   "sxf450": c(body=ORANGE, side=W, decal=(60,160,230), plate=W, frame=(52,54,60), accent=(214,40,30), accent2=(170,150,130), fork=(150,153,158)),
   "smc690": c(body=(88,98,107), side=(30,32,36), decal=(255,104,10), plate=K, ink=W, frame=(255,92,0), rims=(28,28,31), accent=(220,40,30), accent2=(70,73,80)),
