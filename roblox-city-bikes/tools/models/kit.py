@@ -222,12 +222,12 @@ def tyre(c, R, width, rim, kind="knob", sides=48):
     """R: outside radius, rim: rim radius, width: tyre width."""
     marks["tyres"].append((tuple(c), R, width, rim, kind, state["group"]))
     w = width / 2; h = R - rim
-    knob = {"knob": 1.3, "trail": 0.9, "atv": 1.8}.get(kind, 0)
+    knob = {"knob": 1.3, "trail": 0.9, "atv": 1.8, "quad": 1.1}.get(kind, 0)
     r = R - knob
-    flat = {"street": 0.16, "atv": 0.03, "scoot": 0.1}.get(kind, 0.10)
+    flat = {"street": 0.16, "atv": 0.03, "quad": 0.03, "scoot": 0.1}.get(kind, 0.10)
     prof = []
     for x, k in ((-.66, 0), (-.86, .12), (-1.0, .36), (-1.0, .56), (-.88, .78), (-.62, .92), (-.32, .985), (0, 1), (.32, .985), (.62, .92), (.88, .78), (1.0, .56), (1.0, .36), (.86, .12), (.66, 0), (0, .06)):
-        if kind == "atv": k = k if k < .7 else {.78: .9, .92: .97, .985: 1, 1: 1}[k]
+        if kind in ("atv", "quad"): k = k if k < .7 else {.78: .9, .92: .97, .985: 1, 1: 1}[k]
         prof.append((rim + (r - rim) * k, x * w))
     lathe(c, prof if D >= 1 else [prof[i] for i in (0, 2, 3, 5, 7, 9, 11, 12, 14)], "rubber", sides)
     C = v(c)
@@ -237,7 +237,7 @@ def tyre(c, R, width, rim, kind="knob", sides=48):
         return float(np.interp(x, xs, ks))
     def put(t, x, sx, sy, sz):
         lean = {True: 0}.get(abs(x) < .1, math.copysign(min(abs(x) ** 1.6 * 58, 62), x))
-        if kind == "atv": lean = math.copysign(38, x) if abs(x) > .75 else 0
+        if kind in ("atv", "quad"): lean = math.copysign(38, x) if abs(x) > .75 else 0
         m = Matrix.Translation(C) @ Matrix.Rotation(-t, 4, "X") @ Matrix.Translation(Vector((x * w * S, 0, (surf(x) - .25) * S))) @ Matrix.Rotation(math.radians(lean), 4, "Y")
         items.append((m, (sx, sy, sz + .25)))
     if kind == "knob":
@@ -262,6 +262,11 @@ def tyre(c, R, width, rim, kind="knob", sides=48):
             for s in (-1, 1):
                 q = t + (d if s > 0 else 0)
                 put(q, s * .22, w * .42, 2.6, knob); put(q + .05, s * .58, w * .36, 2.6, knob); put(q + .1, s * .9, w * .26, 3.2, knob)
+    elif kind == "quad":                                                          # low, closely spaced blocks of a sport quad tyre
+        n = 22
+        for i in range(n):
+            t = i / n * 2 * math.pi; d = math.pi / n
+            for s in (-1, 1): q = t + (d if s > 0 else 0); put(q, s * .2, w * .3, 3.4, knob); put(q + d, s * .56, w * .32, 3.2, knob); put(q + .04, s * .9, w * .24, 3.6, knob)
     if items: blocks(items, "rubber")
 
 def spoked(c, rim, width, hub=3.6, hubw=11, n=36):

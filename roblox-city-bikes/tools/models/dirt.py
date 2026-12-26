@@ -38,7 +38,7 @@ def front_end(o):
     hb = (bx[0], bx[1] + 3.6)
     rise = o.get("rise", 10); wide = o.get("bars", 40)
     pts = [(hb[0] - 7.5, hb[1] + rise - .2, -wide), (hb[0] - 5.0, hb[1] + rise, -22), (hb[0] - .6, hb[1] + 1.0, -9), (hb[0], hb[1], -5.5), (hb[0], hb[1], 5.5), (hb[0] - .6, hb[1] + 1.0, 9), (hb[0] - 5.0, hb[1] + rise, 22), (hb[0] - 7.5, hb[1] + rise - .2, wide)]
-    tube(pts, 1.35, "fork", 5, 12)
+    tube(pts, 1.35, o.get("barzone", "fork"), 5, 12)
     if o.get("crossbar"): tube([(hb[0] - 2.6, hb[1] + rise * .55, -14), (hb[0] - 2.6, hb[1] + rise * .55, 14)], .7, "metal"); 
     if o.get("pad", True): tube([(hb[0] + .2, hb[1] + 2.0, -8), (hb[0] + .2, hb[1] + 2.4, 0), (hb[0] + .2, hb[1] + 2.0, 8)], [2.4, 2.9, 2.4], "body", 4, 14)
     for s in (-1, 1):
@@ -56,7 +56,7 @@ def front_end(o):
     tube([(hb[0] + 1, hb[1] + rise - 2, -21), (hb[0] + 8, hb[1] + 0, -12), at(top - 7, -5, 4), (at(low)[0] - 7, low, -4)], .38, "rubber", 6, 6)
     # plate, lamp
     n = o.get("nose", "plate")
-    p = lambda y, x, d: at(y, x, d)
+    p = lambda y, x, d: at(top + (y - top) * o.get("platehigh", 1), x, d)
     if n == "plate":
         nose = [[p(top + 12, -9.5, 3.4), p(top + 13, -5, 6.2), p(top + 13.4, 0, 7.4), p(top + 13, 5, 6.2), p(top + 12, 9.5, 3.4)], [p(top + 4, -11.4, 3.2), p(top + 4, -6, 7.0), p(top + 4, 0, 8.6), p(top + 4, 6, 7.0), p(top + 4, 11.4, 3.2)], [p(top - 6, -9.8, 3.6), p(top - 6, -5, 7.0), p(top - 6, 0, 8.4), p(top - 6, 5, 7.0), p(top - 6, 9.8, 3.6)], [p(top - 13, -5.0, 5.0), p(top - 14, -2.6, 6.8), p(top - 14.4, 0, 7.4), p(top - 14, 2.6, 6.8), p(top - 13, 5.0, 5.0)]]
         skin(nose, .55, o.get("platezone", "plate"), 4, 5)
@@ -109,12 +109,12 @@ def rear_arm(o):
     sprocket(R, r2, -7.2, "accent2"); chain(R, r2 - .3, S2, o.get("fs", 3.6), -7.2)
     plate([(R[0] + 16, R[1] - 3), (R[0] + 23, R[1] - 2.5), (R[0] + 24, R[1] - 8.5), (R[0] + 20, R[1] - 10.5), (R[0] + 15, R[1] - 8.5)], -7.2, 3, "dark", .6)
 
-def shock(a, b, r=3.6, res=True):
+def shock(a, b, r=3.6, res=True, zone="accent"):
     group("body")
     A, B = np.array(a, float), np.array(b, float); d = B - A
     cyl(A, A + d * .45, 2.4, "metal2", bevel=.3); cyl(A + d * .4, B, 1.0, "metal")
     cyl(A + d * .10, A + d * .14, r + .5, "dark", bevel=.2); cyl(A + d * .84, A + d * .88, r + .5, "dark", bevel=.2)
-    spring(A + d * .14, A + d * .84, r, 7, .62)
+    spring(A + d * .14, A + d * .84, r, 7, .62, zone)
     if res: cyl(A + d * .02 + (5, 0, 4), A + d * .38 + (5, 0, 4), 2.2, "metal2", bevel=.5)
 
 def peg(P, w=11):

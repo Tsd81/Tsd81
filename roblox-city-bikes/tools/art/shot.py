@@ -6,6 +6,7 @@ for p in D["pieces"]:
     m=p["m"]
     if p.get("car"):
         if abs(m[2]-cz)<near and abs(m[0]-cx)<60: parked.append(m); continue
+    elif not p.get("d"): keep.append(p); continue
     elif max(p["d"])<300 and (abs(m[0]-cx)>H.get("wide",420) or abs(m[2]-cz)>900): continue
     if p["s"] in ("Ball","Cylinder") and p["d"][1]>1.2 and any(abs(m[0]-x)<9 and abs(m[2]-z)<9 for x,z in H.get("clear",[])): continue
     keep.append(p)
