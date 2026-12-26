@@ -1,0 +1,31 @@
+{
+  "name": "WheelieOutlaws",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false, "Gravity": 90, "FallenPartsDestroyHeight": -200 },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": { "Decoration": false, "WaterColor": [0.08, 0.24, 0.32], "WaterReflectance": 0.7, "WaterTransparency": 0.4, "WaterWaveSize": 0.2, "WaterWaveSpeed": 9 },
+        "Clouds": { "$className": "Clouds", "$properties": { "Cover": 0.5, "Density": 0.45, "Color": [1, 1, 1] } }
+      }
+    },
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "Players": { "$properties": { "CharacterAutoLoads": true, "RespawnTime": 3 } },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 40, "CharacterWalkSpeed": 18, "CharacterUseJumpPower": false, "CharacterJumpHeight": 7.2, "EnableMouseLockOption": false },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Lighting": {
+      "$properties": {
+        "LightingStyle": "Realistic", "PrioritizeLightingQuality": true, "ClockTime": 14, "GeographicLatitude": 34, "Brightness": 3, "ExposureCompensation": 0.25,
+        "Ambient": [0.46, 0.47, 0.5], "OutdoorAmbient": [0.62, 0.64, 0.68], "EnvironmentDiffuseScale": 1, "EnvironmentSpecularScale": 1, "GlobalShadows": true, "ShadowSoftness": 0.2
+      },
+      "Atmosphere": { "$className": "Atmosphere", "$properties": { "Density": 0.28, "Offset": 0.2, "Haze": 1.2, "Glare": 0.2, "Color": [0.78, 0.82, 0.88], "Decay": [0.5, 0.46, 0.42] } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": 0.08, "Contrast": 0.08 } },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.4, "Size": 24, "Threshold": 1.6 } }
+    },
+    "SoundService": { "$properties": { "RespectFilteringEnabled": true } }
+  }
+}
